@@ -116,9 +116,18 @@ fn jieba() -> &'static jieba_rs::Jieba {
     J.get_or_init(jieba_rs::Jieba::new)
 }
 
-/// Morceaux de UAX 29 ; en chinois, les idéogrammes (un par morceau) sont regroupés
-/// en mots par jieba.
+/// UAX 29, avec ICU4X pour le japonais et jieba pour les idéogrammes chinois.
 fn pieces<'a>(text: &'a str, lang: &str) -> Vec<&'a str> {
+    if lang == "ja" {
+        // ICU4X fournit des fins de mots en octets, avec une borne initiale à zéro.
+        let segmenter = icu_segmenter::WordSegmenter::new_dictionary(Default::default());
+        let mut start = 0;
+        return segmenter.segment_str(text).skip(1).map(|end| {
+            let piece = &text[start..end];
+            start = end;
+            piece
+        }).collect();
+    }
     if lang != "zh" {
         return text.split_word_bounds().collect();
     }
@@ -221,8 +230,24 @@ mod tests {
         assert_eq!(t.iter().filter(|t| t.w).map(|t| t.t.as_str()).collect::<Vec<_>>(), ["我", "有", "个", "iPhone", "手机", "很", "好"]);
         assert_eq!(t.iter().map(|t| t.t.as_str()).collect::<String>(), "我有3个iPhone手机，很好。");
         assert!(t.windows(2).all(|w| w[0].e == w[1].s));
-        // le japonais reste découpé caractère par caractère
-        assert_eq!(tokenize("学生", "ja").iter().filter(|t| t.w).count(), 2);
+    }
+
+    #[test]
+    fn japanese_words() {
+        assert_eq!(word_keys("毎朝、海を見た。", "ja"), ["毎朝", "海", "を", "見", "た"]);
+        assert_eq!(word_keys("大丈夫、学生です。", "ja"), ["大丈夫", "学生", "です"]);
+        assert_eq!(word_keys("学校に行きます。", "ja"), ["学校", "に", "行き", "ます"]);
+    }
+
+    #[test]
+    fn japanese_mixed_utf16_offsets() {
+        let text = "😀毎朝、Lumen 42カメラ。";
+        let tokens = tokenize(text, "ja");
+        let words: Vec<_> = tokens.iter().filter(|t| t.w).map(|t| (t.k.as_str(), t.s, t.e)).collect();
+        assert_eq!(words, [("毎朝", 2, 4), ("lumen", 5, 10), ("カメラ", 13, 16)]);
+        assert_eq!(tokens.iter().map(|t| t.t.as_str()).collect::<String>(), text);
+        assert!(tokens.windows(2).all(|pair| pair[0].e == pair[1].s));
+        assert_eq!(tokens.last().unwrap().e, text.encode_utf16().count());
     }
 
     #[test]

@@ -102,6 +102,9 @@ pub fn target_units(lang: &str, level: u8, minutes: u32) -> usize {
 fn units_of(text: &str, lang: &str) -> usize {
     if lang == "zh" {
         text.chars().filter(|c| crate::text::is_han(*c)).count()
+    } else if lang == "ja" {
+        // Garder les unités UAX 29 utilisées pour estimer la durée avant ICU4X.
+        crate::text::word_count(text, "")
     } else {
         crate::text::word_count(text, lang)
     }
@@ -993,6 +996,7 @@ mod tests {
         assert_eq!(target_units("it", 1, 10), 850);
         assert_eq!(target_units("it", 5, 10), 1550);
         assert_eq!(target_units("ja", 3, 1), 252);
+        assert_eq!(units_of("毎朝、学生。", "ja"), 4);
         assert_eq!(target_units("it", 9, 0), 155);
     }
 }
