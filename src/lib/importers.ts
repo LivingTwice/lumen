@@ -504,7 +504,7 @@ export function baseName(path: string): string {
   return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
 }
 
-// japonais et chinois s'écrivent sans espaces : chaque caractère compte, comme dans le lecteur
+// À l'import, on estime la longueur en comptant chaque kanji, hanzi ou kana séparément.
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu;
 
 export function wordCount(text: string): number {

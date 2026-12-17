@@ -4,7 +4,7 @@
 //! autant de formes par mot (le russe ou le finnois bien plus que l'anglais) :
 //! on compte donc les lemmes (mots de base), grâce aux formes fléchies des
 //! dictionnaires hors ligne, et les seuils sont les mêmes pour toutes les langues.
-//! Japonais (découpé caractère par caractère) : les kanji ; vietnamien (syllabe
+//! Japonais : les kanji distincts des mots connus ; vietnamien (syllabe
 //! par syllabe) : les syllabes ; chinois (découpé en mots, qui ne se fléchissent
 //! pas) : chaque mot connu est son propre lemme.
 

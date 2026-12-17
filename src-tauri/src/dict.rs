@@ -314,10 +314,9 @@ impl Dicts {
         self.lookup_ctx(native, lang, surface, "")
     }
 
-    /// Recherche d'un mot. `after`, la suite de la phrase, sert aux langues dont les mots
-    /// s'étendent sur plusieurs jetons : le japonais (découpé caractère par caractère) et le
-    /// vietnamien (syllabe par syllabe). Le plus long mot du dictionnaire qui commence au mot
-    /// touché vient en premier, puis le mot lui-même (le kanji, la syllabe).
+    /// En japonais et en vietnamien, un mot peut s'étendre sur plusieurs jetons.
+    /// Avec la suite de la phrase (`after`), on cherche le plus long mot qui commence
+    /// au jeton touché. Il apparaît avant l'entrée du jeton seul.
     pub fn lookup_ctx(&self, native: &str, lang: &str, surface: &str, after: &str) -> Result<DictResult> {
         let surface = surface.trim();
         if surface.is_empty() {

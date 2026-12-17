@@ -97,8 +97,8 @@ pub fn target_units(lang: &str, level: u8, minutes: u32) -> usize {
     (WPM[ix(level)] * factor * minutes.clamp(1, 30) as f64).round() as usize
 }
 
-/// Longueur d'un texte dans l'unité de `target_units` : en chinois, découpé en mots,
-/// les caractères ; ailleurs les mots (caractère par caractère en japonais).
+/// Pour estimer la durée, on compte les idéogrammes en chinois, les unités
+/// UAX 29 en japonais et les mots du lecteur dans les autres langues.
 fn units_of(text: &str, lang: &str) -> usize {
     if lang == "zh" {
         text.chars().filter(|c| crate::text::is_han(*c)).count()

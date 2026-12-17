@@ -33,8 +33,8 @@ export const EXPR_MAX_WORDS = 8;
 /** Jusqu'à 5 mots, l'IA donne le sens en contexte ; au-delà, elle traduit le passage entier. */
 const SENSE_MAX_WORDS = 5;
 
-/** Une sélection de quelques mots peut être une entrée du dictionnaire (« zum Beispiel »,
- *  « học sinh ») ; en japonais, découpé caractère par caractère, un mot entier. */
+/** Une entrée du dictionnaire peut couvrir plusieurs jetons, par exemple
+ *  une forme conjuguée en japonais ou « học sinh » en vietnamien. */
 const dictLookable = (lang: LangCode, sel: Selection) => !sel.isPhrase || sel.words <= (lang === "ja" ? 10 : lang === "zh" ? 6 : 4);
 
 const statusOpts = (): { s: Status; label: string; sw: string }[] => [
@@ -307,9 +307,9 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
   const status = term?.status ?? 0;
   const entries = dict?.entries ?? [];
   const lemma = dict?.lemma;
-  // japonais, vietnamien : la première entrée peut être un mot plus long que le caractère
-  // ou la syllabe touchés ; chinois : les parties d'un mot que le dictionnaire n'a pas. Sa
-  // lecture et sa nature restent alors dans son propre titre
+  // En japonais et en vietnamien, la première entrée peut dépasser la sélection.
+  // En chinois, elle peut être une partie d'un mot absent du dictionnaire.
+  // Sa lecture et sa nature restent alors dans son propre titre.
   const spans = (lang === "ja" || lang === "vi" || lang === "zh") && !!entries[0] && entries[0].word.toLowerCase() !== sel.surface.toLowerCase();
   const firstIpa = spans ? undefined : entries.find((e) => e.ipa)?.ipa;
   const firstPos = spans ? undefined : entries[0]?.pos;
