@@ -32,6 +32,7 @@ flate2 = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
 futures-util = "0.3"
 tokio = { version = "1", features = ["fs", "io-util", "process", "rt-multi-thread", "macros", "sync", "time"] }
+icu_segmenter = { version = "~2.3", default-features = false, features = ["compiled_data"] }
 unicode-segmentation = "1"
 unicode-normalization = "0.1"
 # chinois : découpage en mots (dictionnaire de jieba, licence MIT, compressé dans l'app)

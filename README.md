@@ -130,5 +130,6 @@ Third-party data and components keep their own licences:
 
 - Dictionaries: Wiktionary (French and English) via kaikki.org, Universal Dependencies treebanks, JMdict and KANJIDIC2 (Electronic Dictionary Research and Development Group): CC BY-SA 4.0. The files in `src-tauri/resources/dicts/` stay under that licence.
 - Models downloaded on demand: Qwen3.5 and Qwen3-ASR (Apache 2.0), Whisper (MIT), Supertonic 3 (Supertone).
+- Japanese word boundaries: ICU4X and its compiled segmentation data ([Unicode-3.0](docs/icu4x-license.txt)).
 - Engines and libraries: llama.cpp and whisper.cpp (MIT), sherpa-onnx (Apache 2.0), yt-dlp (Unlicense), Tauri (MIT or Apache 2.0), React (MIT), pdf.js and Readability (Apache 2.0).
 - Fonts: Literata, Newsreader, Geist (SIL Open Font License).
