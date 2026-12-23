@@ -1,7 +1,8 @@
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCompact } from "../../components/MobileNav";
 import { Icon } from "../../components/Icon";
-import { Duration, Orb, Sheet } from "../../components/ui";
+import { Duration, Mark, Sheet } from "../../components/ui";
 import { api, errorText, isNoModel } from "../../lib/api";
 import { count, t } from "../../lib/i18n";
 import { LEVELS, langInfo } from "../../lib/langs";
@@ -23,9 +24,11 @@ import { AddToPlaylist } from "../../components/AddToPlaylist";
 import { DisplayMenu } from "./Display";
 import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
 import { AsideTabs, ReaderChat, type AsideTab } from "./ReaderChat";
+import { HoverTip } from "./HoverTip";
 import { VideoStage } from "./VideoStage";
 import { WordFloat } from "./WordFloat";
-import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
+import { EXPR_MAX_WORDS, WordPanel, type PageWords, type Selection } from "./WordPanel";
+import { Town } from "../../components/Town";
 
 interface Range {
   a: number;
@@ -42,9 +45,9 @@ const LONG_LESSON = 5000;
 
 /** Page qui tourne : la suivante arrive de droite (de gauche en arabe), la précédente de l'autre côté. */
 const TURN = {
-  enter: (d: number) => ({ opacity: 0, x: 24 * d, filter: "blur(4px)" }),
-  center: { opacity: 1, x: 0, filter: "blur(0px)" },
-  exit: (d: number) => ({ opacity: 0, x: -24 * d, filter: "blur(4px)" }),
+  enter: (d: number) => ({ opacity: 0, x: 32 * d }),
+  center: { opacity: 1, x: 0 },
+  exit: (d: number) => ({ opacity: 0, x: -20 * d, transition: { duration: 0.1 } }),
 };
 
 const samePages = (a: PageRange[], b: PageRange[]) => a.length === b.length && a.every((p, i) => p.start === b[i].start && p.end === b[i].end);
@@ -105,6 +108,8 @@ export function Reader() {
   const [range, setRange] = useState<Range | null>(null);
   const [cursor, setCursor] = useState(-1);
   const [illum, setIllum] = useState(false);
+  // mots connus à l'ouverture de la leçon : à la fin, la ville montre ceux qu'elle a ajoutés
+  const knownBefore = useRef(useApp.getState().knownCount);
   const [complete, setComplete] = useState<null | { read: number; known: number; lingqs: number; secs: number; next: number | null }>(null);
   const [scrolled, setScrolled] = useState(false);
   const [simplify, setSimplify] = useState(false);
@@ -872,7 +877,7 @@ export function Reader() {
     void refreshKnown();
     if (page < pages.length - 1) {
       goPage(page + 1);
-      if (added) toast(t(`${added} mot${added > 1 ? "s" : ""} rejoigne${added > 1 ? "nt" : ""} vos mots connus`, `${count(added, "", "", "word joins", "words join")} your known words`), "light");
+      if (added) toast(t(`+${added} mot${added > 1 ? "s connus" : " connu"}`, `+${added} known word${added > 1 ? "s" : ""}`), "light");
     } else {
       playerRef.current?.stop();
       // leçon terminée : la prochaine lecture repart du début
@@ -883,6 +888,7 @@ export function Reader() {
       // le temps de la séance compte tout de suite (objectif du jour, série)
       await clock.flush();
       const next = await findNext();
+      knownBefore.current = Math.max(0, useApp.getState().knownCount - session.current.known);
       setComplete({ ...session.current, secs: clock.session(), next });
     }
   };
@@ -918,10 +924,10 @@ export function Reader() {
 
   // ---------- panneau du mot : à droite, ou flottant au-dessus du mot ----------
   // « Auto » : il flotte quand le lecteur est trop étroit pour le garder à droite sans serrer
-  // le texte (écran de 13 pouces avec la barre latérale). Jamais en plein écran vidéo ni
-  // pendant la visite guidée, qui l'éclaire à droite.
+  // le texte (fenêtre réduite), et toujours sur iPhone.
+  // Jamais en plein écran vidéo ni, sur ordinateur, pendant la visite guidée, qui le montre à droite.
   const need = roomForSidePanel(look.width);
-  const [narrow, setNarrow] = useState(() => window.innerWidth - (settings.reader_sidebar === "0" ? 0 : 244) < need);
+  const [narrow, setNarrow] = useState(() => window.innerWidth < need);
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -932,7 +938,8 @@ export function Reader() {
     return () => ro.disconnect();
   }, [data, need]);
   const wanted = panelMode(settings.word_panel);
-  const floating = (wanted === "float" || (wanted === "auto" && narrow)) && !cinema && tour === null;
+  const compact = useCompact();
+  const floating = !cinema && (compact || ((wanted === "float" || (wanted === "auto" && narrow)) && tour === null));
   // le panneau revient à droite : son contenu attend qu'il ait fini de s'ouvrir
   const dockFade = useRef(false);
   useEffect(() => {
@@ -1263,10 +1270,9 @@ export function Reader() {
   if (!lessonId) {
     return (
       <div className="empty" style={{ flex: 1, justifyContent: "center" }}>
-        <Orb size={44} />
+        <Mark size={44} />
         <h3>{t("Aucune lecture en cours", "Nothing being read")}</h3>
-        <p>{t("Choisissez une leçon dans la bibliothèque.", "Choose a lesson in the library.")}</p>
-        <button className="btn primary" onClick={() => go("library")}>
+                <button className="btn primary" onClick={() => go("library")}>
           {t("Bibliothèque", "Library")}
         </button>
       </div>
@@ -1291,70 +1297,45 @@ export function Reader() {
 
   // ---------- rendu de la page ----------
   const markClass = settings.word_style === "line" ? "mark-line" : "mark-tint";
+  // les mots de la page : combien de chaque sorte, et ceux à l'étude avec leur traduction
   let newOnPage = 0;
+  const pageWords: PageWords = { fresh: 0, learning: 0, known: 0, list: [] };
   const seen = new Set<string>();
   for (let i = pr.start; i < pr.end; i++) {
     const t = tokens[i];
-    if (t.w && !seen.has(t.k)) {
-      seen.add(t.k);
-      if (statusOf(t.k) === 0) newOnPage++;
-    }
+    if (!t.w || seen.has(t.k)) continue;
+    seen.add(t.k);
+    const st = statusOf(t.k);
+    if (st === 0) newOnPage++;
+    else if (st <= 3) {
+      pageWords.learning++;
+      pageWords.list.push({ i, word: t.t, translation: terms[t.k]?.translation ?? "", status: st });
+    } else if (st === 4) pageWords.known++;
   }
+  pageWords.fresh = newOnPage;
 
   const li = langInfo(lang);
   const isLast = page === pages.length - 1;
   const isVideo = lesson.kind === "video" || !!lesson.video_path;
-  const sideHidden = settings.reader_sidebar === "0";
   // en arabe, la page suivante est à gauche
   const flip = li.rtl ? -1 : 1;
   const showMini = paged ? page > 0 : scrolled;
 
   const hint =
     settings.finish_marks_known !== "0" && newOnPage > 0
-      ? t(
-          `Les ${newOnPage} mots bleus que vous n'avez pas consultés rejoindront vos mots connus.`,
-          `The ${newOnPage} blue word${newOnPage > 1 ? "s" : ""} you didn't look up will join your known words.`,
-        )
-      : isLast
-        ? nextChapter
-          ? t("Dernière page du chapitre : la page suivante ouvre le chapitre d'après.", "Last page of the chapter: the next page opens the following one.")
-          : t("Dernière page de la leçon.", "Last page of the lesson.")
-        : t("Tous les mots de cette page sont déjà rencontrés.", "You have already met every word on this page.");
+      ? t(`${newOnPage} mot${newOnPage > 1 ? "s bleus passeront" : " bleu passera"} en connu${newOnPage > 1 ? "s" : ""}`, `${newOnPage} blue word${newOnPage > 1 ? "s" : ""} will become known`)
+      : "";
   const finishLabel = isLast ? t("Terminer la leçon", "Finish the lesson") : t("Terminer la page", "Finish the page");
 
   const header = (
     <header className="reader-head">
-      <div className="reader-crumb">
-        {pl ? (
-          <>
-            {isBook(pl) ? <button onClick={() => go("library")}>{t("Bibliothèque", "Library")}</button> : <button onClick={() => openPlaylist(null)}>Playlists</button>}
-            <span>›</span>
-            <button onClick={() => openPlaylist(pl.id)}>{pl.name}</button>
-          </>
-        ) : (
-          <button onClick={() => go("library")}>{t("Bibliothèque", "Library")}</button>
-        )}
-        {!pl && lesson.collection && (
-          <>
-            <span>›</span>
-            <span>{lesson.collection}</span>
-          </>
-        )}
-      </div>
       <h1 dir="auto">{lesson.title}</h1>
-      <div className="reader-chips">
-        <span className="chip">{li.name}</span>
-        {paged ? (
-          // pas de nombre qui dépend des pages : ce titre sert aussi à les composer
-          <span className="chip num">{count(lesson.word_count, "mot", "mots", "word", "words")}</span>
-        ) : (
-          <>
-            <span className="chip num">{t(`Page ${page + 1} sur ${pages.length}`, `Page ${page + 1} of ${pages.length}`)}</span>
-            <span className="chip new num">{t(`${newOnPage} nouveau${newOnPage > 1 ? "x" : ""}`, `${newOnPage} new`)}</span>
-            <span className="chip num">{count(pr.words, "mot", "mots", "word", "words")}</span>
-          </>
-        )}
-      </div>
+      <p className="reader-meta">
+        {pl ? <button onClick={() => openPlaylist(pl.id)}>{pl.name}</button> : lesson.collection && <span>{lesson.collection}</span>}
+        {/* pas de nombre qui dépend des pages : ce titre sert aussi à les composer */}
+        <span className="num">{count(lesson.word_count, "mot", "mots", "word", "words")}</span>
+        {!paged && pages.length > 1 && <span className="num">{t(`page ${page + 1} sur ${pages.length}`, `page ${page + 1} of ${pages.length}`)}</span>}
+      </p>
     </header>
   );
 
@@ -1362,21 +1343,13 @@ export function Reader() {
     <div
       ref={attachPage}
       data-tour="page"
-      className={`page ${markClass} ${illum ? "illuminate" : ""}`}
+      className={`page ${markClass} ${illum ? "illuminate" : ""} ${settings.read_lamp === "1" ? "lamp" : ""}`}
       onPointerDown={onPointerDown}
       onPointerOver={onPointerOver}
       lang={lang}
       dir={li.rtl ? "rtl" : undefined}
     >
       <motion.div className="lantern" animate={lantern} style={{ opacity: lanternOn ? 1 : 0, transition: "opacity .3s ease" }} />
-      {illum && (
-        <motion.div
-          className="sweep"
-          initial={{ y: -200, opacity: 0 }}
-          animate={{ y: (pageRef.current?.offsetHeight ?? 600) + 40, opacity: [0, 1, 1, 0] }}
-          transition={{ duration: 1.05, ease: [0.4, 0, 0.2, 1] }}
-        />
-      )}
       {paragraphs}
     </div>
   );
@@ -1385,6 +1358,8 @@ export function Reader() {
       lang={lang}
       sel={selection}
       term={selection ? terms[selection.key] : undefined}
+      words={pageWords}
+      onSelectWord={(i) => select(i, i)}
       onStatus={(k, s) => setStatus(k, s)}
       onTranslation={onTranslation}
       onSelectPhrase={(a, b) => select(a, b)}
@@ -1408,7 +1383,7 @@ export function Reader() {
       initial={{ opacity: 0, y: 8, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 6, scale: 0.97, transition: { duration: 0.15 } }}
-      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       title={t("Rejoindre la lanterne : la page et le mot où la lecture en est", "Catch up with the lantern: the page and the word playback has reached")}
     >
       <span className="follow-dot" />
@@ -1429,7 +1404,7 @@ export function Reader() {
     initial: "enter",
     animate: "center",
     exit: "exit",
-    transition: { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] },
+    transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
   } as const;
 
   const dots = (
@@ -1461,8 +1436,7 @@ export function Reader() {
               : t("Page précédente", "Previous page")
         }
       >
-        <span className="leaf-arrow-glow" />
-        <Icon name={side} size={30} stroke={1.5} />
+        <Icon name={side} size={28} stroke={1.5} />
       </button>
     );
   };
@@ -1471,16 +1445,6 @@ export function Reader() {
     <div ref={rootRef} className={`reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}`} style={look.style}>
       <div className="reader-col" ref={colRef}>
         <div className="reader-top drag" data-tauri-drag-region>
-          {!cinema && (
-            <button
-              className="icon-btn no-drag reader-side-toggle"
-              onClick={() => setSetting("reader_sidebar", sideHidden ? "1" : "0")}
-              aria-label={sideHidden ? t("Afficher la barre latérale", "Show the sidebar") : t("Masquer la barre latérale", "Hide the sidebar")}
-              title={sideHidden ? t("Afficher la barre latérale", "Show the sidebar") : t("Masquer la barre latérale pour lire plus au large", "Hide the sidebar to read with more room")}
-            >
-              <Icon name="sidebar" size={18} />
-            </button>
-          )}
           <button
             className="icon-btn no-drag"
             // un livre se range dans la bibliothèque, une playlist parmi les playlists
@@ -1508,7 +1472,7 @@ export function Reader() {
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.14 } }}
-                transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
               >
                 <button className="btn sm soft" onClick={() => showVideo(true)} aria-label={t("Afficher la vidéo", "Show the video")} title={t("Afficher la vidéo (V)", "Show the video (V)")}>
                   <Icon name="video" size={14} /> {t("Vidéo", "Video")}
@@ -1533,11 +1497,12 @@ export function Reader() {
               <DisplayMenu open={lookOpen} onClose={closeLook} lang={lang} />
             </div>
           )}
-          <button className="btn sm soft no-drag" onClick={() => setSimplify(true)} title={t("Réécrire ce texte à un niveau plus simple", "Rewrite this text at a simpler level")}>
-            <Icon name="sparkle" size={14} /> {t("Simplifier", "Simplify")}
+          <button className="btn sm ghost no-drag" onClick={() => setSimplify(true)} title={t("Réécrire ce texte à un niveau plus simple", "Rewrite this text at a simpler level")}>
+            {t("Simplifier", "Simplify")}
           </button>
           {floating && (
             <button
+              data-tour="chat-tab"
               className={`icon-btn no-drag chat-float-btn ${aside === "chat" ? "on" : ""}`}
               onClick={() => setAside(aside === "chat" ? "word" : "chat")}
               aria-expanded={aside === "chat"}
@@ -1633,7 +1598,7 @@ export function Reader() {
                     )}
                   </AnimatePresence>
                 </div>
-                <button className="btn primary glow" onClick={finishPage} disabled={illum} data-tour="finish">
+                <button className="btn primary" onClick={finishPage} disabled={illum} data-tour="finish">
                   {finishLabel}
                   <Icon name="forward" size={15} stroke={2} />
                 </button>
@@ -1672,7 +1637,7 @@ export function Reader() {
                   </div>
                 )}
                 <p>{hint}</p>
-                <button className="btn primary lg glow" onClick={finishPage} disabled={illum} data-tour="finish">
+                <button className="btn primary" onClick={finishPage} disabled={illum} data-tour="finish">
                   {finishLabel}
                   <Icon name="forward" size={16} stroke={2} />
                 </button>
@@ -1700,6 +1665,8 @@ export function Reader() {
           onFinished={onFinished}
         />
 
+        {settings.hover_tip !== "0" && <HoverTip page={pageRef} tokens={tokens} terms={terms} off={cinema || !!range || !!complete} />}
+
         <AnimatePresence>
           {floating && aside === "word" && range && selection && (
             <WordFloat key="word-float" col={colRef} page={pageRef} scroller={scrollRef} a={range.a} b={range.b} layout={`${page}:${pr.start}:${pr.end}:${paged}:${look.size}:${look.lineHeight}:${look.font.id}:${relayout}`}>
@@ -1718,7 +1685,7 @@ export function Reader() {
               initial={{ opacity: 0, x: 18, scale: 0.98 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 14, scale: 0.98, transition: { duration: 0.16 } }}
-              transition={{ type: "spring", stiffness: 420, damping: 36 }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
               onKeyDown={(e) => {
                 if (e.key === "Escape" && !e.defaultPrevented) setAside("word");
               }}
@@ -1745,82 +1712,6 @@ export function Reader() {
             />
           )}
         </AnimatePresence>
-
-        <AnimatePresence>
-          {complete && (
-            <motion.div className="complete" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <motion.div className="complete-card" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 22 }}>
-                <div className="burst">
-                  {Array.from({ length: 14 }).map((_, i) => (
-                    <i key={i} style={{ transform: `rotate(${i * (360 / 14)}deg)` }}>
-                      <b style={{ animationDelay: `${0.12 + (i % 4) * 0.05}s` }} />
-                    </i>
-                  ))}
-                  <Orb size={46} />
-                </div>
-                <h2>{t("Leçon terminée", "Lesson finished")}</h2>
-                <p className="muted">{lesson.title}</p>
-                <div className="complete-stats">
-                  <div>
-                    <strong>{formatNumber(complete.read)}</strong>
-                    <span>{t("mots lus", "words read")}</span>
-                  </div>
-                  <div>
-                    <strong>{formatNumber(complete.known)}</strong>
-                    <span>{t("nouveaux connus", "newly known")}</span>
-                  </div>
-                  <div>
-                    <strong>{formatNumber(complete.lingqs)}</strong>
-                    <span>{t("mots étudiés", "words studied")}</span>
-                  </div>
-                  <div>
-                    <strong>
-                      <Duration secs={complete.secs} />
-                    </strong>
-                    <span>{t("temps actif", "active time")}</span>
-                  </div>
-                </div>
-                {streak && streak.current > 0 && (
-                  <p className={`complete-streak ${streak.today_done ? "lit" : ""}`}>
-                    <Icon name="flame" size={15} />
-                    {streak.today_done
-                      ? t(
-                          `Objectif du jour atteint · ${count(streak.current, "jour", "jours", "", "")} de suite`,
-                          `Daily goal reached · ${formatNumber(streak.current)}-day streak`,
-                        )
-                      : t(
-                          `Série de ${count(streak.current, "jour", "jours", "", "")} · encore ${studyTime(Math.max(60, streak.goal_min * 60 - streak.today_secs))} aujourd'hui pour la prolonger`,
-                          `${formatNumber(streak.current)}-day streak · ${studyTime(Math.max(60, streak.goal_min * 60 - streak.today_secs))} more today to keep it going`,
-                        )}
-                  </p>
-                )}
-                <div style={{ display: "flex", gap: 10 }}>
-                  <button className="btn outline lg" onClick={() => go("library")}>
-                    {t("Bibliothèque", "Library")}
-                  </button>
-                  {complete.next ? (
-                    <button className="btn primary lg glow" onClick={() => openLesson(complete.next!, pl ? { playlist: pl.id } : undefined)}>
-                      {pl && isBook(pl) ? t("Chapitre suivant", "Next chapter") : t("Leçon suivante", "Next lesson")} <Icon name="forward" size={16} />
-                    </button>
-                  ) : (
-                    <button
-                      className="btn primary lg glow"
-                      onClick={() => {
-                        // relire, c'est lire encore : les pages comptent de nouveau
-                        readToks.current = new Uint8Array(tokens.length);
-                        session.current = { read: 0, known: 0, lingqs: 0 };
-                        setComplete(null);
-                        goPage(0);
-                      }}
-                    >
-                      {t("Relire", "Read again")}
-                    </button>
-                  )}
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
       <aside className={`word-panel ${floating ? "away" : ""}`} data-tour={floating ? undefined : "panel"} aria-label={t("Panneau latéral", "Side panel")} aria-hidden={floating || undefined}>
@@ -1842,7 +1733,7 @@ export function Reader() {
                 initial={{ opacity: 0, x: aside === "chat" ? 12 : -12 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: aside === "chat" ? -12 : 12 }}
-                transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               >
                 {aside === "word" ? wordPanel : <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} />}
               </motion.div>
@@ -1850,6 +1741,76 @@ export function Reader() {
           </motion.div>
         )}
       </aside>
+
+      <AnimatePresence>
+        {complete && (
+          <motion.div className="complete" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+            <div className="complete-town">
+              <Town lang={lang} known={knownBefore.current} fresh={complete.known} beacon={!!streak?.today_done} />
+            </div>
+            <motion.div className="complete-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}>
+              <h2>{t("Leçon terminée", "Lesson finished")}</h2>
+              <p className="muted">{lesson.title}</p>
+              <div className="complete-stats">
+                <div>
+                  <strong>{formatNumber(complete.read)}</strong>
+                  <span>{t("mots lus", "words read")}</span>
+                </div>
+                <div>
+                  <strong>{formatNumber(complete.known)}</strong>
+                  <span>{t("nouveaux connus", "newly known")}</span>
+                </div>
+                <div>
+                  <strong>{formatNumber(complete.lingqs)}</strong>
+                  <span>{t("mots étudiés", "words studied")}</span>
+                </div>
+                <div>
+                  <strong>
+                    <Duration secs={complete.secs} />
+                  </strong>
+                  <span>{t("temps actif", "active time")}</span>
+                </div>
+              </div>
+              {streak && streak.current > 0 && (
+                <p className={`complete-streak ${streak.today_done ? "lit" : ""}`}>
+                  {streak.today_done
+                    ? t(
+                        `Objectif du jour atteint, ${count(streak.current, "jour", "jours", "", "")} de suite`,
+                        `Daily goal reached, ${formatNumber(streak.current)} days in a row`,
+                      )
+                    : t(
+                        `Encore ${studyTime(Math.max(60, streak.goal_min * 60 - streak.today_secs))} pour l'objectif du jour`,
+                        `${studyTime(Math.max(60, streak.goal_min * 60 - streak.today_secs))} left for today's goal`,
+                      )}
+                </p>
+              )}
+              <div className="complete-go">
+                <button className="btn soft lg" onClick={() => go("library")}>
+                  {t("Bibliothèque", "Library")}
+                </button>
+                {complete.next ? (
+                  <button className="btn primary lg" onClick={() => openLesson(complete.next!, pl ? { playlist: pl.id } : undefined)}>
+                    {pl && isBook(pl) ? t("Chapitre suivant", "Next chapter") : t("Leçon suivante", "Next lesson")}
+                  </button>
+                ) : (
+                  <button
+                    className="btn primary lg"
+                    onClick={() => {
+                      // relire, c'est lire encore : les pages comptent de nouveau
+                      readToks.current = new Uint8Array(tokens.length);
+                      session.current = { read: 0, known: 0, lingqs: 0 };
+                      setComplete(null);
+                      goPage(0);
+                    }}
+                  >
+                    {t("Relire", "Read again")}
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <SimplifySheet open={simplify} onClose={() => setSimplify(false)} lessonTitle={lesson.title} text={lesson.text} lang={lang} />
       <AddToPlaylist lesson={adding?.lesson ?? null} all={adding?.all ?? []} onClose={() => setAdding(null)} />
@@ -1913,12 +1874,12 @@ function SimplifySheet({ open, onClose, lessonTitle, text, lang }: { open: boole
               {t("Recommencer", "Start over")}
             </button>
             <button className="btn primary" onClick={save}>
-              {t("Créer la leçon simplifiée", "Create the simplified lesson")}
+              {t("Créer la leçon", "Create the lesson")}
             </button>
           </>
         ) : (
-          <button className="btn primary glow" onClick={run} disabled={state === "run"}>
-            <Icon name="sparkle" size={15} /> {state === "run" ? t("Réécriture…", "Rewriting…") : t("Réécrire", "Rewrite")}
+          <button className="btn primary" onClick={run} disabled={state === "run"}>
+            {state === "run" ? t("Réécriture…", "Rewriting…") : t("Réécrire", "Rewrite")}
           </button>
         )
       }
@@ -1926,8 +1887,8 @@ function SimplifySheet({ open, onClose, lessonTitle, text, lang }: { open: boole
       <div className="import-pane">
         <p className="muted">
           {t(
-            "L'IA réécrit la leçon avec des phrases plus courtes et un vocabulaire plus courant, en gardant le sens. Une nouvelle leçon est créée : l'originale reste intacte.",
-            "The AI rewrites the lesson with shorter sentences and more common vocabulary, keeping the meaning. A new lesson is created: the original stays intact.",
+            "Phrases plus courtes, mots plus courants, même sens. L'original reste intact.",
+            "Shorter sentences, more common words, same meaning. The original stays intact.",
           )}
         </p>
         <div className="field">

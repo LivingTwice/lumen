@@ -751,7 +751,7 @@ export const Player = memo(forwardRef<PlayerHandle, Props>(function Player({ les
               .getState()
               .toast(
                 follow
-                  ? t("La page reste où vous lisez : la lecture continue sans la tourner", "The page stays where you're reading: playback goes on without turning it")
+                  ? t("La page reste où vous lisez", "The page stays where you're reading")
                   : t("Les pages tournent avec la lecture", "Pages turn with playback"),
                 "light",
               );
@@ -760,8 +760,8 @@ export const Player = memo(forwardRef<PlayerHandle, Props>(function Player({ les
           aria-label={t("Tourner les pages avec la lecture", "Turn pages with playback")}
           title={
             follow
-              ? t("Les pages tournent avec la lecture. Cliquez pour garder la page où vous lisez.", "Pages turn with playback. Click to keep the page where you're reading.")
-              : t("La page reste où vous lisez pendant que la lecture continue. Cliquez pour que les pages tournent avec elle.", "The page stays where you're reading while playback goes on. Click to make pages turn with it.")
+              ? t("Les pages tournent avec la lecture", "Pages turn with playback")
+              : t("La page reste où vous lisez", "The page stays where you're reading")
           }
         >
           <Icon name={follow ? "pageturn" : "pagestay"} size={18} />
@@ -771,17 +771,17 @@ export const Player = memo(forwardRef<PlayerHandle, Props>(function Player({ les
             punctuate ? (
               <button className="btn sm soft player-resync" onClick={recaler} aria-label={t("Ponctuer le texte", "Add punctuation")}
                 title={t(
-                  "La transcription a oublié la ponctuation sur de longs passages. Lumen réécoute l'audio et remet les points, les virgules et les majuscules entendus. Les mots ne changent pas.",
-                  "The transcription left out punctuation in long passages. Lumen listens to the audio again and puts back the full stops, commas and capitals it hears. The words don't change.",
+                  "Réécoute l'audio pour remettre la ponctuation. Les mots ne changent pas.",
+                  "Listens to the audio again to put the punctuation back. The words don't change.",
                 )}
               >
-                <Icon name="sparkle" size={14} /> <span className="resync-label">{t("Ponctuer le texte", "Add punctuation")}</span>
+                <Icon name="refresh" size={14} /> <span className="resync-label">{t("Ponctuer le texte", "Add punctuation")}</span>
               </button>
             ) : (
               <button className="btn sm soft player-resync" onClick={recaler} aria-label={t("Recaler la lanterne", "Realign the lantern")}
-                title={t("Réécoute l'audio pour caler la lanterne sur chaque mot. Le texte ne change pas.", "Listens to the audio again to align the lantern on every word. The text doesn't change.")}
+                title={t("Réécoute l'audio pour suivre chaque mot au plus près. Le texte ne change pas.", "Listens to the audio again to follow every word closely. The text doesn't change.")}
               >
-                <Icon name="sparkle" size={14} /> <span className="resync-label">{t("Recaler la lanterne", "Realign the lantern")}</span>
+                <Icon name="refresh" size={14} /> <span className="resync-label">{t("Recaler la lanterne", "Realign the lantern")}</span>
               </button>
             )
           ) : (
@@ -790,7 +790,7 @@ export const Player = memo(forwardRef<PlayerHandle, Props>(function Player({ les
             </span>
           ))}
         {(!hasMedia || lesson.media_path?.includes(".voice.")) && naturalVoiceSpeaks(lesson.lang) && <MakeAudio lesson={lesson} again={hasMedia} onVoiced={onVoiced} />}
-        {!hasMedia && <span className="player-label">{voiceName ? t(`Voix : ${voiceName}`, `Voice: ${voiceName}`) : ttsAvailable() ? t("Voix du système", "System voice") : t("Synthèse vocale indisponible", "Speech synthesis unavailable")}</span>}
+        {!hasMedia && <span className="player-label">{voiceName ? voiceName : ttsAvailable() ? t("Voix du système", "System voice") : t("Synthèse vocale indisponible", "Speech synthesis unavailable")}</span>}
       </div>
     </>
   );

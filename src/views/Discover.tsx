@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CoverArt } from "../components/Cover";
-import { Icon, type IconName } from "../components/Icon";
+import { CoverArt } from "../components/CoverArt";
+import { Icon } from "../components/Icon";
 import { prefetchStream } from "../components/Preview";
-import { Menu, Orb, ScrollTop, Segmented, useGlow } from "../components/ui";
+import { Menu, Mark, ScrollTop, Segmented } from "../components/ui";
 import { formatWhen } from "../lib/backup";
-import { grainTexture, youtubeId } from "../lib/covers";
+import { youtubeId } from "../lib/covers";
 import { LEVELS, ago, cleanTitle, fits, isNew, levelName, levelRange, markSeen, openSource, seenAt, unitsLabel, useDiscover, useLevel } from "../lib/discover";
 import { count, t } from "../lib/i18n";
 import { useImports } from "../lib/imports";
@@ -13,7 +13,7 @@ import { useLessonOf } from "../lib/known";
 import { inLang } from "../lib/langs";
 import { fromItem, jobOf, usePreview } from "../lib/preview";
 import { activeFilters, useFilters, useSearch } from "../lib/search";
-import { formatDuration, useApp } from "../lib/store";
+import { formatDuration, useApp, useLang } from "../lib/store";
 import type { DiscoverItem, LangCode } from "../lib/types";
 import { JobBadge, SearchBar, SearchResults, filterFinds, seedOf } from "./discover/Search";
 
@@ -23,12 +23,6 @@ type Kind = "all" | "video" | "audio" | "text";
 const SHELF_MAX = 18;
 /** Trouvailles filtrées affichées d'un coup, puis par « Voir plus ». */
 const BROWSE_BATCH = 36;
-
-function kindIcon(it: DiscoverItem): IconName {
-  if (it.shelf === "music") return "music";
-  if (it.kind === "video") return youtubeId(it.url) ? "youtube" : "video";
-  return it.kind === "audio" ? "podcast" : "text";
-}
 
 function kindLabel(it: DiscoverItem): string {
   if (it.shelf === "music") return t("Chanson", "Song");
@@ -40,14 +34,6 @@ function kindLabel(it: DiscoverItem): string {
 function sourceLabel(it: DiscoverItem): string {
   if (youtubeId(it.url)) return t("Voir sur YouTube", "Watch on YouTube");
   return it.kind === "text" ? t("Lire sur le site", "Read on the site") : t("Écouter sur le site", "Listen on the site");
-}
-
-/** Ce que devient l'élément une fois choisi, dit simplement. */
-function whatHappens(it: DiscoverItem): string {
-  if (it.lesson_id) return t("Déjà dans votre bibliothèque : reprenez là où vous en étiez.", "Already in your library: pick up where you left off.");
-  if (it.kind === "text") return t("L'article devient une leçon de lecture. Trop riche ? Le bouton « Simplifier » le réécrit à votre niveau.", "The article becomes a reading lesson. Too rich? The “Simplify” button rewrites it at your level.");
-  if (it.page_text) return t("Le son et le texte publié par la source : la lanterne suit la voix, mot à mot.", "The sound and the text published by the source: the lantern follows the voice, word by word.");
-  return t("Regardez ou écoutez d'abord ; si ça vous plaît, Lumen en fait une leçon pendant que vous continuez d'explorer.", "Watch or listen first; if you like it, Lumen turns it into a lesson while you keep exploring.");
 }
 
 /** Toucher un élément : la leçon s'il en est déjà une, sinon l'aperçu (regarder, écouter, lire). */
@@ -69,16 +55,11 @@ function useWarm(it: DiscoverItem) {
   };
 }
 
-/** Pastille de niveau : plus le niveau monte, plus la lumière est dense. */
+/** Niveau, écrit sur l'image ; une chanson n'en a pas. */
 function LevelChip({ item }: { item: Pick<DiscoverItem, "lo" | "hi" | "shelf"> }) {
-  if (item.shelf === "music")
-    return (
-      <span className="lv-chip lv-music" title={t("Chanson avec ses paroles", "Song with its lyrics")}>
-        <Icon name="lyrics" size={11} />
-      </span>
-    );
+  if (item.shelf === "music") return null;
   return (
-    <span className={`lv-chip lv-${item.hi}`} title={t(`Niveau ${levelRange(item)}`, `Level ${levelRange(item)}`)}>
+    <span className="lv-chip" title={t(`Niveau ${levelRange(item)}`, `Level ${levelRange(item)}`)}>
       {levelRange(item)}
     </span>
   );
@@ -96,7 +77,6 @@ function FindThumb({ item, big = false }: { item: DiscoverItem; big?: boolean })
   return (
     <div className={`find-thumb ${big ? "big" : ""} ${square ? "square" : ""}`}>
       <CoverArt seed={seedOf(item.id)} hue={seedOf(item.source) % 360} />
-      <span className="cover-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
       {src && square && <img className={`find-backdrop ${shown === src ? "on" : ""}`} src={src} alt="" aria-hidden="true" draggable={false} />}
       {src && (
         <img
@@ -113,17 +93,13 @@ function FindThumb({ item, big = false }: { item: DiscoverItem; big?: boolean })
           onError={() => setStage((s) => s + 1)}
         />
       )}
-      <span className="cover-kind">
-        <Icon name={kindIcon(item)} size={13} />
-        {kindLabel(item)}
-      </span>
-      {item.duration > 0 && <span className="find-duration num">{formatDuration(item.duration)}</span>}
+      <LevelChip item={item} />
+      <span className="cover-kind num">{item.duration > 0 ? formatDuration(item.duration) : kindLabel(item)}</span>
     </div>
   );
 }
 
 function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang: LangCode; index: number; intro: boolean; seen: number }) {
-  const glow = useGlow<HTMLDivElement>();
   const [menu, setMenu] = useState(false);
   const open = useOpenItem();
   const warm = useWarm(item);
@@ -137,9 +113,9 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
       className="find-cell"
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: intro ? Math.min(index, 7) * 0.045 : 0, type: "spring", stiffness: 260, damping: 28 }}
+      transition={{ delay: intro ? Math.min(index, 7) * 0.035 : 0, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className={`find-card glow-surface ${item.lesson_id ? "done" : ""}`} ref={glow.ref} onMouseMove={glow.onMouseMove} {...warm}>
+      <div className={`find-card ${item.lesson_id ? "done" : ""}`} {...warm}>
         <button className="lesson-hit" onClick={() => open(item)} aria-label={item.lesson_id ? t(`Ouvrir ${title}`, `Open ${title}`) : t(`Aperçu de ${title}`, `Preview ${title}`)} />
         <FindThumb item={item} />
         {isNew(item, seen) && <span className="find-new">{t("Nouveau", "New")}</span>}
@@ -153,14 +129,13 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
           </span>
         )}
         <div className="find-body">
-          <div className="find-top">
-            <span className="find-source">{song ? item.artist : item.source_name}</span>
-            <LevelChip item={item} />
-          </div>
           <h3 className="find-title" dir="auto">
             {title}
           </h3>
-          {item.published > 0 && <span className="find-when">{ago(item.published)}</span>}
+          <p className="lesson-from">
+            <span className="from-name">{song ? item.artist : item.source_name}</span>
+            {item.published > 0 && <span>{ago(item.published)}</span>}
+          </p>
         </div>
         <div className="lesson-menu">
           <Menu
@@ -175,7 +150,7 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
           >
             {!item.lesson_id && (
               <button className="menu-item" onClick={() => (setMenu(false), enqueue(jobOf(fromItem(item), lang)))}>
-                <Icon name="sparkle" size={16} /> {t("En faire une leçon tout de suite", "Make it a lesson right away")}
+                <Icon name="plus" size={16} /> {t("En faire une leçon", "Make it a lesson")}
               </button>
             )}
             <button className="menu-item" onClick={() => (setMenu(false), void openSource(item.page || item.url))}>
@@ -193,7 +168,7 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
 }
 
 /** Un rayon : une rangée qui défile, avec ses flèches et ses bords fondus. */
-function Shelf({ title, hint, items, lang, seen, intro }: { title: string; hint: string; items: DiscoverItem[]; lang: LangCode; seen: number; intro: boolean }) {
+function Shelf({ title, items, lang, seen, intro }: { title: string; items: DiscoverItem[]; lang: LangCode; seen: number; intro: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
   const update = () => {
@@ -215,10 +190,7 @@ function Shelf({ title, hint, items, lang, seen, intro }: { title: string; hint:
   return (
     <section className="shelf">
       <header className="shelf-head">
-        <div>
-          <h3>{title}</h3>
-          <p>{hint}</p>
-        </div>
+        <h3>{title}</h3>
         {!(edges.start && edges.end) && (
           <div className="shelf-nav">
             <button className="icon-btn" disabled={edges.start} onClick={() => page(-1)} aria-label={t("Précédents", "Previous")}>
@@ -241,20 +213,17 @@ function Shelf({ title, hint, items, lang, seen, intro }: { title: string; hint:
 
 /** « À la une pour vous » : la plus belle trouvaille du jour, à votre niveau. */
 function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
-  const glow = useGlow<HTMLDivElement>();
   const open = useOpenItem();
   const warm = useWarm(item);
   const enqueue = useImports((s) => s.enqueue);
   const verb = item.kind === "text" ? t("Lire", "Read") : item.kind === "audio" ? t("Écouter", "Listen") : t("Regarder", "Watch");
-  const facts = [item.source_name, kindLabel(item), item.duration > 0 ? formatDuration(item.duration) : "", ago(item.published)].filter(Boolean);
+  const facts = [item.source_name, item.published > 0 ? ago(item.published) : ""].filter(Boolean);
   return (
     <motion.div
-      className="find-hero glow-surface"
-      ref={glow.ref}
-      onMouseMove={glow.onMouseMove}
+      className="find-hero"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ type: "spring", stiffness: 220, damping: 26 }}
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
     >
       <button className="find-hero-media" onClick={() => open(item)} aria-label={cleanTitle(item.title)} {...warm}>
         <FindThumb item={item} big />
@@ -265,32 +234,22 @@ function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
         )}
       </button>
       <div className="find-hero-body">
-        <span className="eyebrow find-eyebrow">
-          <Icon name="sparkle" size={13} /> {t("À la une pour vous", "Picked for you")}
-          <LevelChip item={item} />
-        </span>
-        <h2 className="display" dir="auto">
-          {cleanTitle(item.title)}
-        </h2>
+        <h2 dir="auto">{cleanTitle(item.title)}</h2>
         <p className="find-hero-facts num">{facts.join(" · ")}</p>
         {item.summary && (
-          <p className="hero-excerpt" dir="auto">
+          <p className="find-hero-text" dir="auto">
             {item.summary}
           </p>
         )}
-        <p className="find-hero-hint">{whatHappens(item)}</p>
-        <div className="hero-foot">
-          <button className="btn primary lg glow" onClick={() => open(item)}>
-            <Icon name={item.lesson_id ? "book" : item.kind === "text" ? "text" : "play"} size={17} /> {item.lesson_id ? t("Ouvrir la leçon", "Open the lesson") : verb}
+        <div className="find-hero-foot">
+          <button className="btn primary lg" onClick={() => open(item)}>
+            {item.lesson_id ? t("Ouvrir la leçon", "Open the lesson") : verb}
           </button>
           {!item.lesson_id && (
-            <button className="btn soft" onClick={() => enqueue(jobOf(fromItem(item), lang))}>
-              <Icon name="sparkle" size={15} /> {t("En faire une leçon", "Make it a lesson")}
+            <button className="btn soft lg" onClick={() => enqueue(jobOf(fromItem(item), lang))}>
+              {t("En faire une leçon", "Make it a lesson")}
             </button>
           )}
-          <button className="btn ghost" onClick={() => void openSource(item.page || item.url)}>
-            <Icon name="external" size={15} /> {sourceLabel(item)}
-          </button>
           <JobBadge jobKey={item.url} />
         </div>
       </div>
@@ -298,23 +257,20 @@ function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
   );
 }
 
-/** La lumière cherche : cartes fantômes traversées d'un reflet, pendant la première lecture. */
-function Searching({ lang, progress, tools }: { lang: LangCode; progress: number; tools: boolean }) {
+/** Première lecture des sources : des cartes vides, et où on en est. */
+function Searching({ progress, tools }: { progress: number; tools: boolean }) {
   return (
     <div className="disc-searching">
       <div className="disc-searching-head">
-        <Orb size={30} />
-        <div>
-          <strong>{tools ? t("Installation des composants vidéo, une seule fois…", "Installing the video components, just once…") : t(`Lumen parcourt les sources ${inLang(lang)}…`, `Lumen is reading the sources ${inLang(lang)}…`)}</strong>
-          <span className="muted">{t("Chaînes, podcasts et journaux : quelques secondes.", "Channels, podcasts and newspapers: a few seconds.")}</span>
+        <Mark size={24} busy />
+        <strong>{tools ? t("Installation des composants vidéo, une seule fois", "Installing the video components, just once") : t("Lecture des chaînes, podcasts et journaux", "Reading channels, podcasts and newspapers")}</strong>
+        <div className="bar live">
+          <i style={{ width: `${Math.max(6, progress)}%` }} />
         </div>
-      </div>
-      <div className="bar live disc-searching-bar">
-        <i style={{ width: `${Math.max(6, progress)}%` }} />
       </div>
       <div className="shelf-track ghost" aria-hidden="true">
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="find-ghost" style={{ animationDelay: `${i * 0.14}s` }}>
+          <div key={i} className="find-ghost">
             <div className="find-ghost-img" />
             <i />
             <i />
@@ -400,24 +356,21 @@ export function Discover({ lang }: { lang: LangCode }) {
     // chansons : à tous les niveaux, les plus récentes d'abord
     const songs = shown.filter((it) => it.shelf === "music").slice(0, SHELF_MAX);
     return [
-      { id: "learn", title: t("Pour apprendre", "For learners"), hint: t("Vidéos et podcasts pensés pour les apprenants", "Videos and podcasts made for learners"), items: of("learn") },
+      { id: "learn", title: t("Pour apprendre", "For learners"), items: of("learn") },
       {
         id: "news",
         title: t("Actualités", "News"),
-        hint: level <= 3 ? t("L'actualité dans une langue plus simple", "The news in simpler language") : t("Ce qui se passe, comme le lisent les natifs", "What's happening, as natives read it"),
         items: of("news"),
       },
       {
         id: "music",
-        title: t("Chansons du moment", "Songs of the moment"),
-        hint: t("Les plus écoutées du pays, avec leurs paroles : la lanterne suit la chanson", "The country's most played songs, with their lyrics: the lantern follows the song"),
+        title: t("Chansons du moment", "Top songs"),
         items: songs,
       },
-      { id: "culture", title: t("Culture et curiosités", "Culture and curiosity"), hint: t("Sciences, histoire, récits", "Science, history, stories"), items: of("culture") },
+      { id: "culture", title: t("Culture", "Culture"), items: of("culture") },
       {
         id: "next",
-        title: t("Un pas plus loin", "One step further"),
-        hint: t(`Niveau ${levelName(level + 1)}, pour progresser en douceur`, `Level ${levelName(level + 1)}, to grow gently`),
+        title: t(`Un pas plus loin : ${levelName(level + 1)}`, `One step further: ${levelName(level + 1)}`),
         items: next,
       },
     ].filter((s) => s.items.length > 0);
@@ -452,33 +405,9 @@ export function Discover({ lang }: { lang: LangCode }) {
         <SearchResults lang={lang} local={local} onBack={clearSearch} renderLocal={renderLocal} />
       ) : (
         <>
-          <div className="disc-band">
-            <span className="disc-band-when num">
-              <Icon name="clock" size={14} />
-              {working
-                ? busy?.stage === "tools"
-                  ? t("Installation des composants vidéo…", "Installing the video components…")
-                  : t("Recherche de nouveautés…", "Looking for new finds…")
-                : feed?.refreshed_at
-                  ? t(`Mis à jour ${formatWhen(feed.refreshed_at)}`, `Updated ${formatWhen(feed.refreshed_at)}`)
-                  : t("Pas encore mis à jour", "Not updated yet")}
-            </span>
-            <button className="btn soft sm" disabled={working} onClick={() => void refresh(lang)}>
-              <span className={`disc-refresh-icon ${working ? "turning" : ""}`}>
-                <Icon name="refresh" size={14} />
-              </span>
-              {t("Actualiser", "Refresh")}
-            </button>
-            {working && !first && (
-              <div className="bar live disc-band-bar" aria-hidden="true">
-                <i style={{ width: `${Math.max(8, busy?.progress ?? 35)}%` }} />
-              </div>
-            )}
-          </div>
-
           <div className="disc-controls" data-tour="discover">
             <div className="disc-level">
-              <span className="label">{t("Votre niveau", "Your level")}</span>
+              <span className="label">{t("Niveau", "Level")}</span>
               <Segmented
                 id="disc-level"
                 label={t("Votre niveau", "Your level")}
@@ -486,51 +415,61 @@ export function Discover({ lang }: { lang: LangCode }) {
                 onChange={(v) => setLevel(Number(v) === estimated ? null : Number(v))}
                 options={LEVELS.map((name, i) => ({ value: String(i + 1), label: name }))}
               />
-              <span className="disc-level-hint">
-                {auto ? (
-                  <span title={t(`${estimate.forms} formes connues, regroupées par mot de base`, `${estimate.forms} known forms, grouped by base word`)}>
-                    {t(`estimé d'après ${unitsLabel(estimate)}`, `estimated from ${unitsLabel(estimate)}`)}
-                  </span>
-                ) : (
-                  <button className="disc-link" onClick={() => setLevel(null)}>
-                    {t(`revenir au niveau estimé (${levelName(estimated)})`, `back to the estimated level (${levelName(estimated)})`)}
-                  </button>
-                )}
-              </span>
+              {auto ? (
+                <span className="disc-level-hint" title={t(`${estimate.forms} formes connues, regroupées par mot de base`, `${estimate.forms} known forms, grouped by base word`)}>
+                  {t(`d'après ${unitsLabel(estimate)}`, `from ${unitsLabel(estimate)}`)}
+                </span>
+              ) : (
+                <button className="text-btn" onClick={() => setLevel(null)}>
+                  {t(`Revenir à ${levelName(estimated)}`, `Back to ${levelName(estimated)}`)}
+                </button>
+              )}
             </div>
-            <Segmented
-              id="disc-kind"
-              label={t("Type de contenu", "Kind of content")}
-              value={kind}
-              onChange={(v) => setKind(v as Kind)}
-              options={[
-                { value: "all", label: t("Tout", "All") },
-                { value: "video", label: t("Vidéos", "Videos") },
-                { value: "audio", label: "Audio" },
-                { value: "text", label: t("Textes", "Texts") },
-              ]}
-            />
+            <div className="disc-side">
+              <Segmented
+                id="disc-kind"
+                label={t("Type de contenu", "Kind of content")}
+                value={kind}
+                onChange={(v) => setKind(v as Kind)}
+                options={[
+                  { value: "all", label: t("Tout", "All") },
+                  { value: "video", label: t("Vidéos", "Videos") },
+                  { value: "audio", label: "Audio" },
+                  { value: "text", label: t("Textes", "Texts") },
+                ]}
+              />
+              <button
+                className="icon-btn"
+                disabled={working}
+                onClick={() => void refresh(lang)}
+                aria-label={t("Actualiser", "Refresh")}
+                title={
+                  working
+                    ? busy?.stage === "tools"
+                      ? t("Installation des composants vidéo…", "Installing the video components…")
+                      : t("Recherche de nouveautés…", "Looking for new finds…")
+                    : feed?.refreshed_at
+                      ? t(`Actualiser (dernière fois ${formatWhen(feed.refreshed_at)})`, `Refresh (last time ${formatWhen(feed.refreshed_at)})`)
+                      : t("Actualiser", "Refresh")
+                }
+              >
+                <span className={`disc-refresh-icon ${working ? "turning" : ""}`}>
+                  <Icon name="refresh" size={18} />
+                </span>
+              </button>
+            </div>
           </div>
 
           {first ? (
             working ? (
-              <Searching lang={lang} progress={busy?.progress ?? 0} tools={busy?.stage === "tools"} />
+              <Searching progress={busy?.progress ?? 0} tools={busy?.stage === "tools"} />
             ) : (
               <div className="empty disc-empty">
-                <Orb size={44} />
-                {autoOn ? (
-                  <>
-                    <h3>{t("Les sources n'ont pas répondu", "The sources didn't answer")}</h3>
-                    <p>{t("Lumen a besoin d'Internet pour trouver de nouvelles leçons. Vos leçons, elles, restent toutes là.", "Lumen needs the Internet to find new lessons. Your own lessons all stay right here.")}</p>
-                  </>
-                ) : (
-                  <>
-                    <h3>{t(`Des leçons ${inLang(lang)}, venues d'ailleurs`, `Lessons ${inLang(lang)}, from out there`)}</h3>
-                    <p>{t("La recherche en arrière-plan est coupée dans les Réglages : Lumen ne cherche que lorsque vous le lui demandez.", "Background search is turned off in Settings: Lumen only looks when you ask it to.")}</p>
-                  </>
-                )}
-                <button className="btn primary lg glow" onClick={() => void refresh(lang)}>
-                  <Icon name="refresh" size={16} /> {autoOn ? t("Réessayer", "Try again") : t("Chercher maintenant", "Look now")}
+                <Mark size={44} />
+                <h3>{autoOn ? t("Les sources n'ont pas répondu", "The sources didn't answer") : t(`Des leçons ${inLang(lang)}`, `Lessons ${inLang(lang)}`)}</h3>
+                {autoOn && <p>{t("Vérifiez la connexion à Internet", "Check your Internet connection")}</p>}
+                <button className="btn primary lg" onClick={() => void refresh(lang)}>
+                  {autoOn ? t("Réessayer", "Try again") : t("Chercher maintenant", "Look now")}
                 </button>
               </div>
             )
@@ -543,26 +482,10 @@ export function Discover({ lang }: { lang: LangCode }) {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                  transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <header className="shelf-head">
-                    <div>
-                      <h3>
-                        {filters.sort === "recent"
-                          ? t("Les plus récentes d'abord", "Newest first")
-                          : filters.sort === "old"
-                            ? t("Les plus anciennes d'abord", "Oldest first")
-                            : t("Vos trouvailles filtrées", "Your filtered finds")}
-                      </h3>
-                      <p>
-                        {browsed.length
-                          ? t(
-                              `${count(browsed.length, "trouvaille", "trouvailles", "", "")} au niveau ${levelName(level)}, d'après vos filtres`,
-                              `${count(browsed.length, "", "", "find", "finds")} at level ${levelName(level)}, matching your filters`,
-                            )
-                          : t("Rien ne répond à ces filtres pour l'instant.", "Nothing matches these filters for now.")}
-                      </p>
-                    </div>
+                    <h3 className="num">{count(browsed.length, "résultat", "résultats", "result", "results")}</h3>
                   </header>
                   {browsed.length > 0 ? (
                     <div className="hit-grid disc-browse-grid">
@@ -572,18 +495,12 @@ export function Discover({ lang }: { lang: LangCode }) {
                     </div>
                   ) : (
                     <div className="empty disc-empty">
-                      <Orb size={40} />
-                      <p>
-                        {t(
-                          "Élargissez la période ou la durée, ou cherchez en ligne dans le champ ci-dessus : les filtres s'y appliquent aussi.",
-                          "Widen the period or the length, or search online in the field above: the filters apply there too.",
-                        )}
-                      </p>
+                      <p>{t("Élargissez la période ou la durée, ou cherchez en ligne", "Widen the period or the length, or search online")}</p>
                     </div>
                   )}
                   {browsed.length > browseLimit && (
                     <div className="hit-more">
-                      <button className="btn outline" onClick={() => setBrowseLimit((n) => n + BROWSE_BATCH)}>
+                      <button className="btn soft" onClick={() => setBrowseLimit((n) => n + BROWSE_BATCH)}>
                         {t("Voir plus", "Show more")}
                       </button>
                     </div>
@@ -596,30 +513,24 @@ export function Discover({ lang }: { lang: LangCode }) {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                  transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                 >
                   {hero && <FindHero item={hero} lang={lang} />}
                   {shelves.map((s) => (
-                    <Shelf key={s.id} title={s.title} hint={s.hint} items={s.items} lang={lang} seen={seen} intro={intro} />
+                    <Shelf key={s.id} title={s.title} items={s.items} lang={lang} seen={seen} intro={intro} />
                   ))}
                   {!hero && shelves.length === 0 && (
                     <div className="empty disc-empty">
-                      <Orb size={40} />
-                      <h3>{t(`Rien au niveau ${levelName(level)} pour l'instant`, `Nothing at level ${levelName(level)} for now`)}</h3>
-                      <p>
-                        {t(
-                          `Les sources ${inLang(lang)} proposent surtout d'autres niveaux aujourd'hui. Essayez le niveau voisin, ou cherchez ce qui vous intéresse dans le champ ci-dessus.`,
-                          `The sources ${inLang(lang)} mostly offer other levels today. Try the next level, or search for what interests you in the field above.`,
-                        )}
-                      </p>
-                      <div style={{ display: "flex", gap: 10 }}>
+                      <Mark size={40} />
+                      <h3>{t(`Rien au niveau ${levelName(level)} aujourd'hui`, `Nothing at level ${levelName(level)} today`)}</h3>
+                      <div className="empty-actions">
                         {level > 1 && (
-                          <button className="btn outline" onClick={() => setLevel(level - 1)}>
+                          <button className="btn soft" onClick={() => setLevel(level - 1)}>
                             {levelName(level - 1)}
                           </button>
                         )}
                         {level < 5 && (
-                          <button className="btn outline" onClick={() => setLevel(level + 1)}>
+                          <button className="btn soft" onClick={() => setLevel(level + 1)}>
                             {levelName(level + 1)}
                           </button>
                         )}
@@ -632,10 +543,10 @@ export function Discover({ lang }: { lang: LangCode }) {
           )}
 
           {sourceNames.length > 0 && (
-            <p className="disc-credits">
-              {t(`Sources ${inLang(lang)} : `, `Sources ${inLang(lang)}: `)}
-              {sourceNames.join(" · ")}
-            </p>
+            <details className="disc-credits">
+              <summary className="num">{count(sourceNames.length, "source", "sources", "source", "sources")}</summary>
+              {sourceNames.join(", ")}
+            </details>
           )}
         </>
       )}
@@ -645,7 +556,7 @@ export function Discover({ lang }: { lang: LangCode }) {
 
 /** La vue Découvrir, à part dans la barre latérale : la recherche en ligne, puis ce que les sources proposent. */
 export function DiscoverView() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useLang();
   const scroller = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -653,12 +564,10 @@ export function DiscoverView() {
       <div className="view" ref={scroller}>
         <div className="view-inner">
           <header className="page-head">
-            <div>
-              <h1>{t("Découvrir", "Discover")}</h1>
-              <p>{t(`Des vidéos, des podcasts, des chansons et des articles ${inLang(lang)}, à votre niveau.`, `Videos, podcasts, songs and articles ${inLang(lang)}, at your level.`)}</p>
-            </div>
+            <h1>{t("Découvrir", "Discover")}</h1>
           </header>
-          <Discover lang={lang} />
+          {/* une langue, une page : filtres, « Nouveau » et arrivée des cartes repartent de zéro */}
+          <Discover key={lang} lang={lang} />
         </div>
       </div>
       <ScrollTop target={scroller} />

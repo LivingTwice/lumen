@@ -7,14 +7,14 @@ import { count, formatNumber, t } from "../lib/i18n";
 import { extractArticle, firstWords, wordCount } from "../lib/importers";
 import { stageText, useImports, useJob } from "../lib/imports";
 import { useLessonOf } from "../lib/known";
-import { LANGS, inLang } from "../lib/langs";
+import { LANGS } from "../lib/langs";
 import { isWindows } from "../lib/platform";
 import { jobOf, usePreview, type Previewable } from "../lib/preview";
-import { formatBytes, formatDuration, useApp } from "../lib/store";
-import type { LangCode, Lyrics, MediaStream, TextStats } from "../lib/types";
-import { CoverArt } from "./Cover";
+import { formatBytes, formatDuration, useApp, useLang } from "../lib/store";
+import type { Lyrics, MediaStream, TextStats } from "../lib/types";
+import { CoverArt } from "./CoverArt";
 import { Icon, type IconName } from "./Icon";
-import { Orb } from "./ui";
+import { Mark, PaneMeter } from "./ui";
 
 // ---------- lecture directe : adresses gardées le temps de la session ----------
 
@@ -279,12 +279,12 @@ function Player({ source, poster, cover, known, onTime }: { source: MediaStream;
       {source.audio && <audio ref={audio} src={isWindows ? undefined : source.audio} autoPlay muted={muted} {...events} />}
       {failed && (
         <div className="pv-failed">
-          <Icon name="ban" size={18} /> {t("La lecture n'a pas pu commencer.", "Playback couldn't start.")}
+          <Icon name="ban" size={18} /> {t("La lecture n'a pas démarré", "Playback didn't start")}
         </div>
       )}
       {!failed && waiting && !playing && (
         <div className="pv-buffer" aria-hidden="true">
-          <Orb size={34} />
+          <Mark size={34} />
         </div>
       )}
       {!playing && !waiting && !failed && (
@@ -351,32 +351,13 @@ function sourceLabel(p: Previewable): string {
   return p.kind === "text" ? t("Lire sur le site", "Read on the site") : t("Ouvrir sur le site", "Open on the site");
 }
 
-/** Ce que devient l'élément une fois choisi, dit simplement. */
-function whatHappens(p: Previewable, synced: boolean): string {
-  if (p.kind === "text") return t("L'article devient une leçon de lecture. Trop riche ? « Simplifier » le réécrit à votre niveau.", "The article becomes a reading lesson. Too rich? “Simplify” rewrites it at your level.");
-  if (p.kind === "song")
-    return synced
-      ? t("Les paroles deviennent le texte de la leçon, et la lanterne suit la chanson, ligne après ligne.", "The lyrics become the lesson's text, and the lantern follows the song, line after line.")
-      : t("Les paroles deviennent le texte de la leçon ; la lanterne se cale sur la voix si Whisper l'entend.", "The lyrics become the lesson's text; the lantern syncs with the voice if Whisper can hear it.");
-  if (p.pageText) return t("Le son et le texte publié par la source : la lanterne suit la voix, mot à mot.", "The sound and the text published by the source: the lantern follows the voice, word by word.");
-  return p.kind === "video"
-    ? t("Lumen télécharge la vidéo, la transcrit sur votre Mac et cale chaque mot sur la voix.", "Lumen downloads the video, transcribes it on your Mac and syncs every word with the voice.")
-    : t("Lumen télécharge le son, le transcrit sur votre Mac et cale chaque mot sur la voix.", "Lumen downloads the sound, transcribes it on your Mac and syncs every word with the voice.");
-}
-
-/** Part de mots connus : une jauge qui s'éclaire. */
+/** Part de mots connus, en fenêtres allumées. */
 function KnownMeter({ stats }: { stats: TextStats }) {
   return (
     <div className="pv-known">
-      <div className="pv-known-head">
-        <strong className="num">{t(`${stats.known_pct} %`, `${stats.known_pct}%`)}</strong>
-        <span>{t("des mots déjà connus ou en cours", "of the words already known or learning")}</span>
-      </div>
-      <div className="pv-known-bar">
-        <i style={{ width: `${Math.max(3, stats.known_pct)}%` }} />
-      </div>
-      <span className="pv-known-foot num">
-        {count(stats.new_words, "mot nouveau", "mots nouveaux", "new word", "new words")} · {count(stats.words, "mot", "mots", "word", "words")}
+      <PaneMeter value={stats.known_pct} title={t(`${stats.known_pct} % de mots connus ou à l'étude`, `${stats.known_pct}% of words known or being learned`)} />
+      <span className="num">
+        {t(`${stats.known_pct} % connus`, `${stats.known_pct}% known`)}, {count(stats.new_words, "mot nouveau", "mots nouveaux", "new word", "new words")}
       </span>
     </div>
   );
@@ -394,17 +375,17 @@ function TranscriberPrompt() {
     <div className="pv-note">
       <Icon name="cpu" size={17} />
       <div>
-        <strong>{t("Un modèle de transcription est nécessaire", "A transcription model is needed")}</strong>
+        <strong>{t("Il faut un modèle de transcription", "A transcription model is needed")}</strong>
         <span>
-          {t(`${m.name}, ${formatBytes(m.size)}, une seule fois. La leçon se préparera dès qu'il sera là.`, `${m.name}, ${formatBytes(m.size)}, just once. The lesson will be prepared as soon as it's here.`)}
+          {t(`${m.name}, ${formatBytes(m.size)}`, `${m.name}, ${formatBytes(m.size)}`)}
         </span>
         {d ? (
           <div className="bar live" style={{ marginTop: 8 }}>
             <i style={{ width: `${(d.received / d.total) * 100}%` }} />
           </div>
         ) : (
-          <button className="btn sm accent" onClick={() => download(m.id)}>
-            <Icon name="download" size={14} /> {t("Télécharger", "Download")}
+          <button className="btn sm primary" onClick={() => download(m.id)}>
+            {t("Télécharger", "Download")}
           </button>
         )}
       </div>
@@ -413,7 +394,7 @@ function TranscriberPrompt() {
 }
 
 function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void }) {
-  const lang = useApp((s) => s.lang)() as LangCode;
+  const lang = useLang();
   const openLesson = useApp((s) => s.openLesson);
   const openImportItem = useApp((s) => s.openImportItem);
   const hasAsr = useApp((s) => s.models.some((m) => m.kind === "asr" && m.installed));
@@ -424,7 +405,6 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
   const source = useSource(item);
   const [time, setTime] = useState(0);
   const [more, setMore] = useState(false);
-  const [asked, setAsked] = useState(false);
 
   // chanson : les paroles (déjà là, ou cherchées)
   const [lyrics, setLyrics] = useState<Lyrics | null | undefined>(item.song ? (item.song.lyrics ?? undefined) : null);
@@ -449,7 +429,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
     api()
       .linkProbe(item.url, () => {})
       .then((info) => {
-        if (!info.html) throw t("Aucun article lisible n'a été trouvé sur cette page.", "No readable article was found on this page.");
+        if (!info.html) throw t("Aucun article lisible sur cette page", "No readable article on this page");
         const a = extractArticle(info.html, info.url);
         if (alive) setArticle({ state: "ready", value: { title: item.title || a.title, text: a.text, image: info.image } });
       })
@@ -496,7 +476,6 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
   }, [item]);
   const make = () => {
     if (item.kind === "text" && article.state !== "ready") return;
-    setAsked(true);
     enqueue(
       jobOf(item, lang, {
         article: article.state === "ready" ? { title: article.value.title, text: chosenText, image: article.value.image } : undefined,
@@ -559,7 +538,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
           {item.kind === "video" ? item.image && <img className="pv-poster" src={item.image} alt="" /> : cover}
           {source.state === "loading" ? (
             <div className="pv-buffer">
-              <Orb size={36} />
+              <Mark size={36} />
               <span>{item.kind === "video" ? t("Préparation de la vidéo…", "Getting the video ready…") : t("Préparation du son…", "Getting the sound ready…")}</span>
             </div>
           ) : (
@@ -576,13 +555,13 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
   if (lesson) {
     action = (
       <button
-        className="btn primary lg glow pv-make"
+        className="btn primary lg pv-make"
         onClick={() => {
           onClose();
           openLesson(lesson);
         }}
       >
-        <Icon name="book" size={17} /> {t("Ouvrir la leçon", "Open the lesson")}
+        {t("Ouvrir la leçon", "Open the lesson")}
       </button>
     );
   } else if (job && (job.status === "running" || job.status === "waiting" || job.status === "model")) {
@@ -590,14 +569,13 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
     action = (
       <div className="pv-making" role="status">
         <div className="pv-making-head">
-          <Orb size={18} />
-          <strong>{job.status === "running" ? stageText(job.stage) : job.status === "model" ? t("En attente du modèle de transcription", "Waiting for the transcription model") : t("En attente de son tour", "Waiting for its turn")}</strong>
+          <Mark size={18} />
+          <strong>{job.status === "running" ? stageText(job.stage) : job.status === "model" ? t("En attente du modèle", "Waiting for the model") : t("En attente", "Waiting")}</strong>
           {pct !== null && <span className="num">{t(`${Math.round(pct)} %`, `${Math.round(pct)}%`)}</span>}
         </div>
         <div className={`bar live ${pct === null ? "indeterminate" : ""}`}>
           <i style={{ width: `${pct ?? 35}%` }} />
         </div>
-        <span className="pv-making-hint">{t("Vous pouvez fermer : la leçon se prépare pendant que vous explorez.", "You can close this: the lesson gets ready while you explore.")}</span>
       </div>
     );
   } else {
@@ -612,8 +590,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
             </div>
           </div>
         )}
-        <button className="btn primary lg glow pv-make" disabled={blocked} onClick={() => (job?.status === "error" ? retry(item.key) : make())}>
-          <Icon name={job?.status === "error" ? "refresh" : "sparkle"} size={17} />
+        <button className="btn primary lg pv-make" disabled={blocked} onClick={() => (job?.status === "error" ? retry(item.key) : make())}>
           {job?.status === "error" ? t("Réessayer", "Try again") : t("En faire une leçon", "Make it a lesson")}
         </button>
       </>
@@ -633,10 +610,10 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
         role="dialog"
         aria-modal="true"
         aria-label={item.title}
-        initial={{ opacity: 0, y: 26, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 14, scale: 0.98 }}
-        transition={{ type: "spring", stiffness: 340, damping: 32 }}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 12 }}
+        transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       >
         <button className="icon-btn pv-close" onClick={onClose} aria-label={t("Fermer", "Close")}>
           <Icon name="close" />
@@ -644,8 +621,8 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
         <div className="pv-stage">{stage}</div>
         <aside className="pv-side">
           <span className="pv-platform">
-            <Icon name={label.icon} size={13} /> {label.text}
-            {item.lo > 0 && <span className={`lv-chip lv-${item.hi}`}>{levelRange(item)}</span>}
+            <Icon name={label.icon} size={15} /> {label.text}
+            {item.lo > 0 && <span className="num">{levelRange(item)}</span>}
           </span>
           <h2 className="pv-title" dir="auto">
             {item.title}
@@ -657,32 +634,22 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
               <Icon name="globe" size={16} />
               <div>
                 <span>
-                  {t(`Semble être en ${langName(other).toLowerCase()}, pas ${inLang(lang)}.`, `Seems to be in ${langName(other)}, not ${langName(lang)}.`)}
+                  {t(`Semble être en ${langName(other).toLowerCase()}`, `Seems to be in ${langName(other)}`)}
                 </span>
               </div>
             </div>
           )}
 
           {item.song && (
-            <div className={`pv-note ${lyrics ? "glow" : ""}`}>
-              <Icon name="lyrics" size={17} />
-              <div>
-                <strong>
-                  {lyrics === undefined
-                    ? t("Recherche des paroles…", "Looking for the lyrics…")
-                    : lyrics
-                      ? synced
-                        ? t("Paroles minutées", "Timed lyrics")
-                        : t("Paroles trouvées", "Lyrics found")
-                      : t("Pas de paroles trouvées", "No lyrics found")}
-                </strong>
-                <span>
-                  {lyrics === null
-                    ? t("Sans paroles, pas de leçon de chanson. Essayez une autre version.", "Without lyrics, no song lesson. Try another version.")
-                    : whatHappens(item, synced)}
-                </span>
-              </div>
-            </div>
+            <p className="pv-hint">
+              {lyrics === undefined
+                ? t("Recherche des paroles…", "Looking for the lyrics…")
+                : lyrics
+                  ? synced
+                    ? t("Paroles minutées", "Timed lyrics")
+                    : t("Paroles trouvées", "Lyrics found")
+                  : t("Pas de paroles trouvées, donc pas de leçon", "No lyrics found, so no lesson")}
+            </p>
           )}
 
           {item.song?.video && lyrics && (
@@ -710,7 +677,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
             <div className={`pv-desc ${more ? "open" : ""}`} dir="auto">
               <p>{description}</p>
               {description.length > 240 && (
-                <button className="disc-link" onClick={() => setMore((m) => !m)}>
+                <button className="text-btn" onClick={() => setMore((m) => !m)}>
                   {more ? t("Moins", "Less") : t("Plus", "More")}
                 </button>
               )}
@@ -720,12 +687,10 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
           <div className="pv-actions">
             {needsAsr && !lesson && (!job || job.status === "model") && <TranscriberPrompt />}
             {action}
-            {!lesson && !item.song && !job && <p className="pv-hint">{whatHappens(item, synced)}</p>}
-            {asked && job?.status === "done" && <p className="pv-hint">{t("La leçon est prête dans votre bibliothèque.", "The lesson is ready in your library.")}</p>}
             <div className="pv-links">
               {item.page && (
                 <button className="btn ghost sm" onClick={() => void openSource(item.page)}>
-                  <Icon name="external" size={14} /> {sourceLabel(item)}
+                  {sourceLabel(item)}
                 </button>
               )}
               {item.discover && !item.song && !lesson && (
@@ -736,7 +701,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
                     openImportItem(item.discover!);
                   }}
                 >
-                  <Icon name="more" size={14} /> {t("Plus d'options", "More options")}
+                  {t("Plus d'options", "More options")}
                 </button>
               )}
               {item.discover && !lesson && (
@@ -747,7 +712,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
                     void hide(lang, item.discover!);
                   }}
                 >
-                  <Icon name="ban" size={14} /> {t("Ne plus proposer", "Don't suggest again")}
+                  {t("Ne plus proposer", "Don't suggest again")}
                 </button>
               )}
             </div>

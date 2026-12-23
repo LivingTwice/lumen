@@ -192,3 +192,8 @@ export const usePreview = create<PreviewStore>((set) => ({
   open: (item) => set({ item }),
   close: () => set({ item: null }),
 }));
+
+/** Aperçu d'un élément de Découvrir (accueil, rayons). */
+export function openPreviewItem(it: DiscoverItem) {
+  usePreview.getState().open(fromItem(it));
+}

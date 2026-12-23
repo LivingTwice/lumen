@@ -1,15 +1,18 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useId, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { avatarString, initialOf, useUser, type AvatarSpec } from "../lib/user";
-import { hsl, rng } from "./Cover";
+import { rng } from "./CoverArt";
 
-/* Avatar de l'apprenant : l'initiale de son nom, une lumière générée dans sa
-   teinte (aube, halo, aurore, nuit : toujours la même pour une même graine)
-   ou sa photo. Dessiné dans un carré de 100, découpé en disque par le CSS. */
+/* Avatar de l'apprenant : l'initiale de son nom, une petite affiche en aplats dans sa
+   teinte (soleil, phare, vagues, lune : toujours la même pour une même graine) ou sa
+   photo. Dessiné dans un carré de 100, coins arrondis par le CSS. */
 
 const S = 100;
+const LAMP = "#ffd662";
 
-/** Silhouette douce, quand il n'y a ni nom ni avatar. */
+const hsl = (h: number, s: number, l: number) => `hsl(${((h % 360) + 360) % 360} ${s}% ${l}%)`;
+
+/** Silhouette, quand il n'y a ni nom ni avatar. */
 function silhouette(color: string, opacity = 1): ReactNode {
   return (
     <g fill={color} opacity={opacity}>
@@ -19,182 +22,99 @@ function silhouette(color: string, opacity = 1): ReactNode {
   );
 }
 
-function art(a: AvatarSpec, name: string, id: string): ReactNode {
+function art(a: AvatarSpec, name: string): ReactNode {
   const r = rng(Math.imul(a.seed + 7, 2654435761) ^ (a.hue * 7919));
   const h = a.hue;
-  const u = (n: string) => `${id}-${n}`;
-  const url = (n: string) => `url(#${id}-${n})`;
-  const dust = (n: number, color: string, maxY = 60) =>
-    Array.from({ length: n }, (_, i) => <circle key={`d${i}`} cx={6 + r() * 88} cy={6 + r() * maxY} r={0.5 + r() * 1.1} fill={color} opacity={0.35 + r() * 0.6} />);
+  const [sky, mid, deep, ink] = [hsl(h, 74, 64), hsl(h - 6, 56, 46), hsl(h - 14, 48, 28), hsl(h - 18, 42, 14)];
+  const hill = (y: number, amp: number, phase: number) => {
+    let d = `M0 ${S}V${y.toFixed(1)}`;
+    for (let x = 0; x <= S; x += 5) d += `L${x} ${(y + Math.sin((x / S) * Math.PI * 1.9 + phase) * amp).toFixed(1)}`;
+    return `${d}L${S} ${S}Z`;
+  };
 
   switch (a.style) {
-    // aube : l'astre se lève derrière des collines
+    // le soleil derrière les collines
     case "dawn": {
-      const sx = 38 + r() * 24;
-      const hy = 62 + r() * 6;
-      const hill = (y: number, amp: number, phase: number) => {
-        let d = `M0,${S} L0,${y.toFixed(1)}`;
-        for (let x = 0; x <= S; x += 5) d += ` L${x},${(y + Math.sin((x / S) * Math.PI * 2 * 0.9 + phase) * amp).toFixed(1)}`;
-        return `${d} L${S},${S} Z`;
+      const x = 34 + r() * 32;
+      const y = 60 + r() * 6;
+      return (
+        <>
+          <rect width={S} height={S} fill={sky} />
+          <circle cx={x} cy={y - 6} r={20 + r() * 5} fill={LAMP} />
+          <path d={hill(y + 2, 5 + r() * 4, r() * 6.28)} fill={mid} />
+          <path d={hill(y + 17, 4 + r() * 4, r() * 6.28)} fill={deep} />
+        </>
+      );
+    }
+    // le phare et son faisceau
+    case "halo": {
+      const x = 38 + r() * 24;
+      return (
+        <>
+          <rect width={S} height={S} fill={deep} />
+          <path d={`M${x} 31L-10 ${2 + r() * 10}V${56 + r() * 8}ZM${x} 31L110 ${6 + r() * 10}V${54 + r() * 8}Z`} fill={LAMP} opacity=".5" />
+          <path d={`M${x - 7} 38h14l5 50h-24Z`} fill="#fff" />
+          <path d={`M${x - 8.4} 52h16.8l1.4 14h-19.6Z`} fill={mid} />
+          <rect x={x - 5} y="26" width="10" height="10" fill={LAMP} />
+          <path d={`M${x - 8} 26L${x} 16l8 10ZM${x - 10} 36h20v3h-20Z`} fill={ink} />
+          <rect y="84" width={S} height="16" fill={ink} />
+        </>
+      );
+    }
+    // la mer, vague après vague
+    case "aurora": {
+      const at = r() * 6.28;
+      const x = 24 + r() * 52;
+      const wave = (y: number, k: number) => {
+        let d = `M0 ${S}V${y}`;
+        for (let i = 0; i <= S; i += 4) d += `L${i} ${(y + Math.sin(i / 7.5 + at + k * 2.1) * 3.2).toFixed(1)}`;
+        return `${d}L${S} ${S}Z`;
       };
       return (
         <>
-          <defs>
-            <linearGradient id={u("sky")} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={hsl(h - 8, 52, 20)} />
-              <stop offset="0.48" stopColor={hsl(h, 60, 42)} />
-              <stop offset="0.8" stopColor={hsl(h + 22, 88, 68)} />
-              <stop offset="1" stopColor={hsl(h + 32, 96, 86)} />
-            </linearGradient>
-            <radialGradient id={u("halo")}>
-              <stop offset="0" stopColor={hsl(h + 38, 100, 96)} stopOpacity="0.95" />
-              <stop offset="0.35" stopColor={hsl(h + 24, 96, 78)} stopOpacity="0.5" />
-              <stop offset="1" stopColor={hsl(h + 20, 95, 70)} stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width={S} height={S} fill={url("sky")} />
-          {dust(5, hsl(h + 40, 100, 94), 34)}
-          <circle cx={sx} cy={hy} r={44} fill={url("halo")} />
-          <circle cx={sx} cy={hy} r={11 + r() * 3} fill={hsl(h + 40, 100, 96)} />
-          <path d={hill(hy + 6, 3 + r() * 3, r() * 6.28)} fill={hsl(h - 6, 50, 32)} fillOpacity="0.75" />
-          <path d={hill(hy + 17, 2.5 + r() * 3, r() * 6.28)} fill={hsl(h - 14, 46, 20)} />
+          <rect width={S} height={S} fill={sky} />
+          <circle cx={x} cy="29" r="11" fill="#fff6dc" />
+          <path d={wave(48, 0)} fill={mid} />
+          <path d={wave(63, 1)} fill={deep} />
+          <path d={wave(79, 2)} fill={ink} />
         </>
       );
     }
-    // halo : anneaux de lumière autour d'une source
-    case "halo": {
-      const cx = 42 + r() * 16;
-      const cy = 42 + r() * 16;
-      return (
-        <>
-          <defs>
-            <radialGradient id={u("bg")} cx={cx / S} cy={cy / S} r="0.85">
-              <stop offset="0" stopColor={hsl(h + 18, 78, 54)} />
-              <stop offset="0.5" stopColor={hsl(h, 62, 26)} />
-              <stop offset="1" stopColor={hsl(h - 10, 55, 11)} />
-            </radialGradient>
-            <radialGradient id={u("core")}>
-              <stop offset="0" stopColor={hsl(h + 30, 100, 95)} stopOpacity="0.95" />
-              <stop offset="1" stopColor={hsl(h + 20, 100, 80)} stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width={S} height={S} fill={url("bg")} />
-          {[7, 12, 18.5, 26, 35, 46, 59].map((rad, i) => (
-            <circle key={rad} cx={cx} cy={cy} r={rad} fill="none" stroke={hsl(h + 30, 100, 88)} strokeOpacity={Math.max(0.07, 0.6 - i * 0.08)} strokeWidth={i % 3 === 0 ? 1.3 : 0.7} />
-          ))}
-          <circle cx={cx} cy={cy} r={24} fill={url("core")} />
-          <circle cx={cx} cy={cy} r={3.6 + r() * 1.6} fill={hsl(h + 35, 100, 97)} />
-          {dust(7, hsl(h + 35, 100, 92), 88)}
-        </>
-      );
-    }
-    // aurore : rubans de lumière dans la nuit
-    case "aurora": {
-      const side = r() < 0.5 ? 1 : -1;
-      const hues = [h + 20 * side, h - 40 * side, h + 150, h + 60 * side];
-      const ribbons = Array.from({ length: 3 }, (_, i) => {
-        const y0 = 18 + r() * 64;
-        const y3 = 18 + r() * 64;
-        const d = `M-12,${y0.toFixed(0)} C${(22 + r() * 22).toFixed(0)},${(-10 + r() * 120).toFixed(0)} ${(56 + r() * 26).toFixed(0)},${(-10 + r() * 120).toFixed(0)} 112,${y3.toFixed(0)}`;
-        return { d, a: hues[i % hues.length], b: hues[(i + 1) % hues.length], w: 9 + r() * 12 };
-      });
-      return (
-        <>
-          <defs>
-            <linearGradient id={u("bg")} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor={hsl(h, 52, 12)} />
-              <stop offset="1" stopColor={hsl(h + 150, 40, 18)} />
-            </linearGradient>
-            {ribbons.map((rb, i) => (
-              <linearGradient key={i} id={u(`rb${i}`)} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor={hsl(rb.a, 90, 65)} stopOpacity="0" />
-                <stop offset="0.3" stopColor={hsl(rb.a, 90, 66)} stopOpacity="0.95" />
-                <stop offset="0.7" stopColor={hsl(rb.b, 85, 70)} stopOpacity="0.85" />
-                <stop offset="1" stopColor={hsl(rb.b, 85, 70)} stopOpacity="0" />
-              </linearGradient>
-            ))}
-          </defs>
-          <rect width={S} height={S} fill={url("bg")} />
-          {dust(9, hsl(h + 20, 90, 92), 88)}
-          {ribbons.map((rb, i) => (
-            <g key={i} style={{ mixBlendMode: "screen" }}>
-              <path d={rb.d} fill="none" stroke={url(`rb${i}`)} strokeWidth={rb.w * 1.9} strokeLinecap="round" opacity={0.2} />
-              <path d={rb.d} fill="none" stroke={url(`rb${i}`)} strokeWidth={rb.w} strokeLinecap="round" opacity={0.6} />
-              <path d={rb.d} fill="none" stroke={hsl(rb.a + 15, 100, 92)} strokeWidth={0.6} opacity={0.6} />
-            </g>
-          ))}
-        </>
-      );
-    }
-    // nuit : un croissant de lune et ses étoiles, dans une nuit chaude
+    // la lune au-dessus d'un toit, une fenêtre allumée
     case "night": {
-      const mx = 50 + (r() - 0.5) * 14;
-      const my = 40 + (r() - 0.5) * 10;
-      const mr = 15 + r() * 4;
-      const cut = 0.55 + r() * 0.2;
-      const spark = (x: number, y: number, s: number, k: number) => (
-        <path key={`s${k}`} d={`M${x},${y - s} Q${x},${y} ${x + s},${y} Q${x},${y} ${x},${y + s} Q${x},${y} ${x - s},${y} Q${x},${y} ${x},${y - s}Z`} fill={hsl(h + 35, 100, 92)} opacity={0.85} />
-      );
+      const x = 30 + r() * 22;
+      const roof = 58 + r() * 20;
       return (
         <>
-          <defs>
-            <radialGradient id={u("bg")} cx={mx / S} cy={my / S} r="0.9">
-              <stop offset="0" stopColor={hsl(h, 48, 30)} />
-              <stop offset="0.55" stopColor={hsl(h - 10, 46, 14)} />
-              <stop offset="1" stopColor={hsl(h - 18, 44, 7)} />
-            </radialGradient>
-            <radialGradient id={u("glow")}>
-              <stop offset="0" stopColor={hsl(h + 30, 100, 85)} stopOpacity="0.45" />
-              <stop offset="1" stopColor={hsl(h + 30, 100, 80)} stopOpacity="0" />
-            </radialGradient>
-            <mask id={u("moon")}>
-              <rect width={S} height={S} fill="white" />
-              <circle cx={mx + mr * cut} cy={my - mr * 0.42} r={mr * 0.92} fill="black" />
-            </mask>
-          </defs>
-          <rect width={S} height={S} fill={url("bg")} />
-          {dust(12, hsl(h + 35, 100, 92), 88)}
-          {spark(18 + r() * 18, 20 + r() * 14, 2.6, 1)}
-          {spark(66 + r() * 18, 64 + r() * 16, 1.9, 2)}
-          <circle cx={mx} cy={my} r={mr * 2.4} fill={url("glow")} />
-          <circle cx={mx} cy={my} r={mr} fill={hsl(h + 34, 100, 90)} mask={url("moon")} />
-          <path d={`M0,${S} L0,86 C24,${78 + r() * 6} 56,${84 + r() * 6} ${S},80 L${S},${S} Z`} fill={hsl(h - 16, 40, 6)} opacity={0.85} />
+          <rect width={S} height={S} fill={ink} />
+          <path d={`M${x + 6} 14a18 18 0 1 0 14 29a15 15 0 1 1-14-29Z`} fill="#fff2cc" />
+          <path d={`M${roof - 34} 74L${roof} 50l34 24v26h-68Z`} fill={mid} />
+          <path d={`M${roof - 40} 75L${roof} 46l40 29h-10L${roof} 53L${roof - 30} 75Z`} fill={deep} />
+          <path d={`M${roof - 6} 88V74a6 6 0 0 1 12 0v14Z`} fill={LAMP} />
         </>
       );
     }
-    // initiale : la première lettre du nom sur un dégradé lumineux
+    // la première lettre du nom
     default: {
       const letter = initialOf(name);
       return (
         <>
-          <defs>
-            <linearGradient id={u("bg")} x1="0.1" y1="0" x2="0.9" y2="1">
-              <stop offset="0" stopColor={hsl(h + 16, 92, 74)} />
-              <stop offset="0.55" stopColor={hsl(h + 4, 72, 56)} />
-              <stop offset="1" stopColor={hsl(h - 10, 62, 40)} />
-            </linearGradient>
-            <radialGradient id={u("shine")} cx="0.3" cy="0.2" r="0.7">
-              <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
-              <stop offset="1" stopColor="#fff" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width={S} height={S} fill={url("bg")} />
-          <rect width={S} height={S} fill={url("shine")} />
+          <rect width={S} height={S} fill={hsl(h, 78, 72)} />
           {letter ? (
             <text
               x="50"
-              y="52"
+              y="53"
               textAnchor="middle"
               dominantBaseline="central"
-              style={{ fontFamily: "var(--font-display)" }}
-              fontWeight={500}
-              fontSize={letter.length > 1 || /\p{Extended_Pictographic}/u.test(letter) ? 44 : 54}
-              fill={hsl(h + 30, 100, 98)}
+              style={{ fontFamily: "var(--font-ui)" }}
+              fontWeight={540}
+              fontSize={letter.length > 1 || /\p{Extended_Pictographic}/u.test(letter) ? 44 : 52}
+              fill={hsl(h - 12, 58, 18)}
             >
               {letter}
             </text>
           ) : (
-            silhouette(hsl(h + 30, 100, 97), 0.92)
+            silhouette(hsl(h - 12, 50, 26))
           )}
         </>
       );
@@ -204,8 +124,7 @@ function art(a: AvatarSpec, name: string, id: string): ReactNode {
 
 /** Dessin d'un avatar donné (aperçus du choix, sauvegardes d'un autre Mac). */
 export function AvatarArt({ spec, name, photo }: { spec: AvatarSpec; name: string; photo?: string }) {
-  const id = `av${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const body = useMemo(() => (spec.style === "photo" ? null : art(spec, name, id)), [spec, name, id]);
+  const body = useMemo(() => (spec.style === "photo" ? null : art(spec, name)), [spec, name]);
   if (spec.style === "photo" && photo) return <img className="avatar-img" src={photo} alt="" draggable={false} />;
   return (
     <svg className="avatar-svg" viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
@@ -215,7 +134,7 @@ export function AvatarArt({ spec, name, photo }: { spec: AvatarSpec; name: strin
 }
 
 /**
- * Avatar dans un disque. Sans propriétés : celui de l'apprenant (silhouette
+ * Avatar aux coins arrondis. Sans propriétés : celui de l'apprenant (silhouette
  * tant qu'il n'a rien choisi). Un changement d'avatar se fait en fondu.
  */
 export function Avatar({

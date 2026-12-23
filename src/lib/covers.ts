@@ -96,22 +96,3 @@ export async function chooseCover(lessonId: number, also?: number[]): Promise<bo
   await api().lessonSetCover(lessonId, bytes, "jpg", also);
   return true;
 }
-
-// grain photographique partagé par toutes les couvertures générées
-let grainUrl: string | null = null;
-export function grainTexture(): string {
-  if (grainUrl) return grainUrl;
-  const c = document.createElement("canvas");
-  c.width = c.height = 140;
-  const ctx = c.getContext("2d");
-  if (!ctx) return "";
-  const data = ctx.createImageData(140, 140);
-  for (let i = 0; i < data.data.length; i += 4) {
-    const v = Math.random() * 255;
-    data.data[i] = data.data[i + 1] = data.data[i + 2] = v;
-    data.data[i + 3] = 255;
-  }
-  ctx.putImageData(data, 0, 0);
-  grainUrl = c.toDataURL("image/png");
-  return grainUrl;
-}

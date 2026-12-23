@@ -8,7 +8,7 @@ import { useBackup } from "../lib/backup";
 import { confirmAsk } from "../lib/dialogs";
 import { count, locale, t } from "../lib/i18n";
 import { langInfo } from "../lib/langs";
-import { useApp } from "../lib/store";
+import { useApp, useLangs } from "../lib/store";
 import type { LangCode } from "../lib/types";
 import {
   HUES,
@@ -33,7 +33,7 @@ import {
    vit ce profil. Rien de communautaire : il reste sur ce Mac et dans la
    sauvegarde iCloud de l'apprenant. */
 
-const EASE = [0.2, 0.8, 0.2, 1] as const;
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** Champ texte enregistré en douceur : après une courte pause, et en quittant le champ. */
 export function useDraft(key: string, max: number): [string, (v: string) => void, () => void] {
@@ -66,7 +66,7 @@ export function useDraft(key: string, max: number): [string, (v: string) => void
 
 /** « Sur Lumen depuis mars 2026 · 4 210 mots connus en italien et en anglais » */
 function useJourney(): string {
-  const langs = useApp((s) => s.langs)();
+  const langs = useLangs();
   const version = useApp((s) => s.libraryVersion);
   const [line, setLine] = useState("");
   const key = langs.join(",");
@@ -95,7 +95,7 @@ export function ProfileSection() {
   const me = useUser();
   const setSetting = useApp((s) => s.setSetting);
   const toast = useApp((s) => s.toast);
-  const langs = useApp((s) => s.langs)();
+  const langs = useLangs();
   const still = !!useReducedMotion();
   const [name, setName, saveName] = useDraft("user_name", NAME_MAX);
   const [why, setWhy, saveWhy] = useDraft("user_why", WHY_MAX);
@@ -122,10 +122,7 @@ export function ProfileSection() {
 
   const clearAll = async () => {
     const ok = await confirmAsk(
-      t(
-        "Effacer votre nom, votre avatar, votre photo, ce qui vous motive et vos centres d'intérêt ? Vos mots, vos leçons et vos progrès ne changent pas.",
-        "Erase your name, avatar, photo, what motivates you and your interests? Your words, lessons and progress stay as they are.",
-      ),
+      t("Effacer votre profil ? Vos mots et vos leçons ne changent pas.", "Erase your profile? Your words and lessons don't change."),
       t("Effacer le profil", "Erase the profile"),
       t("Effacer", "Erase"),
     );
@@ -136,7 +133,6 @@ export function ProfileSection() {
   return (
     <>
       <motion.div className="me-hero" initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-        <span className="me-hero-glow" aria-hidden="true" />
         <span className="me-hero-avatar">
           <Avatar size={92} />
         </span>
@@ -168,23 +164,19 @@ export function ProfileSection() {
 
       <section className="set-section">
         <h3>{t("Avatar", "Avatar")}</h3>
-        <p>{t("Une lumière à vous, votre initiale ou une photo. Il vous accompagne dans la barre latérale.", "A light of your own, your initial or a photo. It stays with you in the sidebar.")}</p>
         <AvatarPicker onPhoto={pickPhoto} onRemovePhoto={removePhoto} />
       </section>
 
       <section className="set-section">
         <h3>{t("Ce qui vous fait apprendre", "Why you're learning")}</h3>
         <p>
-          {t(
-            "Une phrase, pour vous. Lumen vous la rappelle dans Progrès, et le chat s'en souvient pour choisir ses exemples.",
-            "One sentence, for you. Lumen reminds you of it in Progress, and the chat keeps it in mind when choosing examples.",
-          )}
+          {t("Rappelé dans Progrès", "Shown in Progress")}
         </p>
         <div className="me-why-field">
           <input
             className="input me-why"
             value={why}
-            placeholder={t("Par exemple : parler avec ma famille à Naples", "For example: talk with my family in Naples")}
+            placeholder={t("Parler avec ma famille à Naples", "Talk with my family in Naples")}
             onChange={(e) => setWhy(e.target.value)}
             onBlur={saveWhy}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -199,10 +191,7 @@ export function ProfileSection() {
       <section className="set-section">
         <h3>{t("Quand le chat vous écrit", "When the chat writes to you")}</h3>
         <p>
-          {t(
-            "Pour les accords, en français comme dans la langue étudiée : « prêt » ou « prête », « pronto » ou « pronta ».",
-            "For agreement in languages with grammatical gender, such as French or Italian: “prêt” or “prête”, “pronto” or “pronta”.",
-          )}
+          {t("« prêt » ou « prête », « pronto » ou « pronta »", "“prêt” or “prête”, “pronto” or “pronta”")}
         </p>
         <div className="set-card">
           <div className="set-row">
@@ -227,18 +216,12 @@ export function ProfileSection() {
       <section className="set-section">
         <h3>{t("Vos centres d'intérêt", "Your interests")}</h3>
         <p>
-          {t(
-            `Le chat y puise ses exemples, et les podcasts sur mesure vous les proposent comme sujets. ${INTERESTS_MAX}\u00a0au plus.`,
-            `The chat draws its examples from them, and custom podcasts suggest them as topics. Up to ${INTERESTS_MAX}.`,
-          )}
+          {t(`Proposés comme sujets de podcasts, ${INTERESTS_MAX}\u00a0au plus`, `Suggested as podcast topics, up to ${INTERESTS_MAX}`)}
         </p>
         <Interests />
       </section>
 
-      <section className="set-section">
-        <h3>{t("Où vit votre profil", "Where your profile lives")}</h3>
-        <WhereItLives />
-      </section>
+      <WhereItLives />
 
       {!me.empty || me.why || me.interests.length || agree ? (
         <div className="me-erase">
@@ -275,7 +258,7 @@ function AvatarPicker({ onPhoto, onRemovePhoto }: { onPhoto(): void; onRemovePho
           className={`me-avatar-opt ${current === "photo" ? "on" : ""}`}
           onClick={() => (photo ? choose("photo") : onPhoto())}
         >
-          {current === "photo" && <motion.span layoutId="me-avatar-ring" className="me-avatar-ring" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+          {current === "photo" && <motion.span layoutId="me-avatar-ring" className="me-avatar-ring" transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} />}
           <span className={`avatar ${photo ? "" : "me-photo-empty"}`} style={{ width: 56, height: 56 }}>
             {photo ? <img className="avatar-img" src={photo} alt="" draggable={false} /> : <Icon name="image" size={20} />}
           </span>
@@ -283,7 +266,7 @@ function AvatarPicker({ onPhoto, onRemovePhoto }: { onPhoto(): void; onRemovePho
         </button>
         {avatarStyles().map((s) => (
           <button key={s.id} role="radio" aria-checked={current === s.id} className={`me-avatar-opt ${current === s.id ? "on" : ""}`} onClick={() => choose(s.id)}>
-            {current === s.id && <motion.span layoutId="me-avatar-ring" className="me-avatar-ring" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+            {current === s.id && <motion.span layoutId="me-avatar-ring" className="me-avatar-ring" transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} />}
             <span className="avatar" style={{ width: 56, height: 56 }}>
               <AvatarArt spec={{ style: s.id, hue: me.avatar.hue, seed }} name={me.name} />
             </span>
@@ -296,12 +279,11 @@ function AvatarPicker({ onPhoto, onRemovePhoto }: { onPhoto(): void; onRemovePho
           {current === "photo" ? (
             <motion.div key="photo" className="me-tools-row" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <button className="btn sm soft" onClick={onPhoto}>
-                <Icon name="image" size={14} /> {t("Changer de photo", "Change photo")}
+                {t("Changer de photo", "Change photo")}
               </button>
               <button className="btn sm ghost" onClick={onRemovePhoto}>
                 {t("Retirer la photo", "Remove photo")}
               </button>
-              <span className="me-tools-note">{t("Recadrée au carré, et réduite : elle reste légère.", "Cropped to a square and shrunk: it stays light.")}</span>
             </motion.div>
           ) : (
             <motion.div key="hues" className="me-tools-row" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -320,7 +302,7 @@ function AvatarPicker({ onPhoto, onRemovePhoto }: { onPhoto(): void; onRemovePho
               </div>
               {generated && (
                 <button className="btn sm soft" onClick={() => set({ seed: newSeed() })}>
-                  <Icon name="dice" size={14} /> {t("Une autre lumière", "Another light")}
+                  {t("Une autre lumière", "Another light")}
                 </button>
               )}
             </motion.div>
@@ -386,67 +368,21 @@ function Interests() {
   );
 }
 
-/** Où vit le profil : ce Mac, la sauvegarde iCloud (si elle est activée), personne d'autre. */
+/** Le profil reste ici, et dans la sauvegarde si elle est activée. */
 function WhereItLives() {
-  const status = useBackup((s) => s.status);
+  const saved = useBackup((s) => !!s.status?.enabled);
   const openSettings = useApp((s) => s.openSettings);
   useEffect(() => {
     void useBackup.getState().refresh();
   }, []);
-  const saved = !!status?.enabled;
-  const place = status?.icloud === false ? t("dans le dossier de sauvegarde choisi", "in the chosen backup folder") : t("dans votre iCloud Drive", "in your iCloud Drive");
   return (
-    <div className="set-card">
-      <div className="set-row">
-        <span className="set-row-icon">
-          <Icon name="laptop" size={16} />
-        </span>
-        <div className="grow">
-          <strong>{t("Sur ce Mac", "On this Mac")}</strong>
-          <span>{t("Dans les données de Lumen, avec vos mots et vos leçons.", "In Lumen's data, with your words and lessons.")}</span>
-        </div>
-        <span className="dot ok" />
-      </div>
-      <div className="set-row">
-        <span className="set-row-icon">
-          <Icon name="cloud" size={16} />
-        </span>
-        <div className="grow">
-          <strong>{saved ? t(`Et ${place}`, `And ${place}`) : t("Pas encore dans iCloud", "Not in iCloud yet")}</strong>
-          <span>
-            {saved
-              ? t(
-                  "Il part avec chaque sauvegarde de votre progression : un nouveau Mac le retrouve en même temps que vos mots.",
-                  "It goes with every backup of your progress: a new Mac gets it back along with your words.",
-                )
-              : t(
-                  "Activez la sauvegarde pour le retrouver, avec toute votre progression, si ce Mac s'efface ou sur un nouveau Mac.",
-                  "Turn on the backup to get it back, with all your progress, if this Mac is wiped or on a new Mac.",
-                )}
-          </span>
-        </div>
-        {saved ? (
-          <span className="dot ok" />
-        ) : (
-          <button className="btn sm soft" onClick={() => openSettings("backup")}>
-            {t("Activer la sauvegarde", "Turn on the backup")}
-          </button>
-        )}
-      </div>
-      <div className="set-row">
-        <span className="set-row-icon">
-          <Icon name="eye" size={16} />
-        </span>
-        <div className="grow">
-          <strong>{t("Visible de vous seul", "Seen by you alone")}</strong>
-          <span>
-            {t(
-              "Lumen n'a ni compte ni communauté : votre profil n'est envoyé à personne. Seul le chat de ce Mac le lit, pour vous répondre plus personnellement.",
-              "Lumen has no account and no community: your profile is sent to no one. Only the chat on this Mac reads it, to answer you more personally.",
-            )}
-          </span>
-        </div>
-      </div>
-    </div>
+    <p className="me-where">
+      {saved ? t("Gardé sur ce Mac et dans votre sauvegarde, lu seulement par le chat local", "Kept on this Mac and in your backup, read only by the local chat") : t("Gardé sur ce Mac, lu seulement par le chat local", "Kept on this Mac, read only by the local chat")}
+      {!saved && (
+        <button className="text-btn" onClick={() => openSettings("backup")}>
+          {t("Activer la sauvegarde", "Turn on the backup")}
+        </button>
+      )}
+    </p>
   );
 }

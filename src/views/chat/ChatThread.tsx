@@ -2,15 +2,14 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { Markdown, frenchSpaces, plainText } from "../../components/Markdown";
-import { Orb } from "../../components/ui";
+import { Mark } from "../../components/ui";
 import { api } from "../../lib/api";
 import { attachedLesson, efforts, langWithArticle, suggestions, useChat, type LessonRef, type Pending, type Suggestion } from "../../lib/chat";
 import { count, t } from "../../lib/i18n";
 import { inLang } from "../../lib/langs";
 import { useOnline } from "../../lib/online";
-import { useApp } from "../../lib/store";
+import { useApp, useLang } from "../../lib/store";
 import type { ChatEffort, ChatMessage, LangCode, LessonSummary } from "../../lib/types";
-import { useUserName } from "../../lib/user";
 
 /**
  * Conversation avec l'IA (sur ce Mac ou en ligne) : messages, réponse qui s'écrit, réflexion,
@@ -23,7 +22,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
   const pending = useChat((s) => s.pending);
   const error = useChat((s) => s.error);
   const draftLesson = useChat((s) => s.draftLesson);
-  const appLang = useApp((s) => s.lang)();
+  const appLang = useLang();
   const lang = useChat((s) => s.lang) ?? appLang;
   const openSettings = useApp((s) => s.openSettings);
   const onlineChat = useOnline().chat;
@@ -52,7 +51,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
       <div className="chat-scroll" ref={scrollRef} onScroll={onScroll}>
         <div className="chat-inner">
           {empty ? (
-            <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} compact={compact} />
+            <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} />
           ) : (
             messages.map((m) => <Message key={m.id} m={m} />)
           )}
@@ -76,8 +75,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
 
 // ---------- messages ----------
 
-function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef | null; compact: boolean }) {
-  const online = useOnline();
+function Welcome({ lang, lesson }: { lang: LangCode; lesson: LessonRef | null }) {
   const send = useChat((s) => s.send);
   const busy = useChat((s) => !!s.pending);
   const items = suggestions(lang, !!lesson);
@@ -87,34 +85,9 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
     useChat.getState().setDraft(q.text);
     useChat.getState().focus();
   };
-  const name = useUserName();
   return (
-    <motion.div className="chat-welcome" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}>
-      <div className="chat-dawn" aria-hidden="true">
-        <Orb size={compact ? 30 : 42} />
-      </div>
-      <h2>
-        {frenchSpaces(
-          lesson
-            ? t("Parlons de cette leçon", "Let's talk about this lesson")
-            : name
-              ? t(`Que voulez-vous comprendre, ${name} ?`, `What would you like to understand, ${name}?`)
-              : t("Que voulez-vous comprendre ?", "What would you like to understand?"),
-        )}
-      </h2>
-      <p>
-        {frenchSpaces(
-          lesson
-            ? t(
-                `Lumen a lu « ${lesson.title} ». Demandez le sens d'un mot, une règle de grammaire, un résumé…`,
-                `Lumen has read “${lesson.title}”. Ask for the meaning of a word, a grammar rule, a summary…`,
-              )
-            : t(
-                `Posez vos questions sur ${langWithArticle(lang)}, ou écrivez ${inLang(lang)} pour vous entraîner : Lumen vous répond et vous corrige.`,
-                `Ask your questions about ${langWithArticle(lang)}, or write ${inLang(lang)} to practise: Lumen answers and corrects you.`,
-              ),
-        )}
-      </p>
+    <motion.div className="chat-welcome" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
+      <h2>{lesson ? lesson.title : t(`Une question sur ${langWithArticle(lang)} ?`, `A question about ${langWithArticle(lang)}?`)}</h2>
       <div className="chat-suggest">
         {items.map((q, i) => (
           <motion.button
@@ -124,24 +97,12 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
             onClick={() => use(q)}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.12 + i * 0.06, duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ delay: 0.04 + i * 0.03, duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             {frenchSpaces(q.label ?? q.text)}
           </motion.button>
         ))}
       </div>
-      <p className="chat-private">
-        {online.chat ? (
-          <>
-            <span className="dot online" />{" "}
-            {t(`${online.provider.name} répond, en ligne : vos questions et la leçon jointe lui sont envoyées`, `${online.provider.name} answers, online: your questions and the attached lesson are sent to it`)}
-          </>
-        ) : (
-          <>
-            <span className="dot ok" /> {t("Calculé sur votre Mac, rien ne quitte votre ordinateur", "Computed on your Mac, nothing leaves your computer")}
-          </>
-        )}
-      </p>
     </motion.div>
   );
 }
@@ -171,7 +132,7 @@ function Message({ m }: { m: ChatMessage }) {
 function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
   return (
     <>
-      <motion.div className="msg user" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 420, damping: 34 }}>
+      <motion.div className="msg user" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}>
         <div className="bubble" dir="auto">
           {frenchSpaces(p.question)}
         </div>
@@ -179,8 +140,8 @@ function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
       <div className="msg ai live">
         {p.phase === "read" && (
           <motion.div className="chat-reading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}>
-            <span className="ember" />
-            <span className="shimmer">{withLesson ? t("Lumen relit la leçon…", "Lumen is rereading the lesson…") : t("Lumen prépare sa réponse…", "Lumen is preparing an answer…")}</span>
+            <Mark size={18} busy />
+            <span>{withLesson ? t("Lecture de la leçon", "Reading the lesson") : t("Réponse en préparation", "Preparing an answer")}</span>
           </motion.div>
         )}
         {p.phase !== "read" && p.think && <Thought text={p.thought} secs={p.thoughtSecs} live={p.phase === "think"} since={p.since} />}
@@ -200,8 +161,8 @@ function Thought({ text, secs, live = false, since = 0 }: { text: string; secs: 
     return (
       <div className="thought live">
         <div className="thought-head">
-          <span className="ember" />
-          <span className="shimmer">{t("Réflexion", "Thinking")}</span>
+          <Mark size={16} busy />
+          <span>{t("Réflexion", "Thinking")}</span>
           <Elapsed since={since} />
         </div>
         <div className="thought-box" ref={boxRef}>
@@ -213,7 +174,6 @@ function Thought({ text, secs, live = false, since = 0 }: { text: string; secs: 
   return (
     <div className={`thought ${open ? "open" : ""}`}>
       <button className="thought-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <Icon name="bulb" size={14} />
         <span>{t(`A réfléchi ${thinkLength(secs)}`, `Thought ${thinkLength(secs)}`)}</span>
         <Icon name="chevron" size={14} className="chev" />
       </button>
@@ -224,7 +184,7 @@ function Thought({ text, secs, live = false, since = 0 }: { text: string; secs: 
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             <div>{text.trim()}</div>
           </motion.div>
@@ -260,7 +220,7 @@ function CopyButton({ text }: { text: string }) {
       setDone(true);
       window.setTimeout(() => setDone(false), 1400);
     } catch {
-      toast(t("La copie n'a pas pu se faire.", "Couldn't copy."), "error");
+      toast(t("La copie n'a pas abouti", "Copying didn't work"), "error");
     }
   };
   return (
@@ -283,6 +243,7 @@ interface Command {
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang: LangCode; lesson: LessonRef | null; lessonNow: LessonRef | null }) {
+  const online = useOnline();
   const draft = useChat((s) => s.draft);
   const setDraft = useChat((s) => s.setDraft);
   const send = useChat((s) => s.send);
@@ -318,17 +279,17 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
   const commands: Command[] = [
     {
       name: t("/leçon", "/lesson"),
-      hint: lessonNow ? t(`Joindre « ${lessonNow.title} »`, `Attach “${lessonNow.title}”`) : t("Joindre une leçon de votre bibliothèque", "Attach a lesson from your library"),
+      hint: lessonNow ? t(`Joindre « ${lessonNow.title} »`, `Attach “${lessonNow.title}”`) : t("Joindre une leçon", "Attach a lesson"),
       run: () => (lessonNow ? void attach(lessonNow) : setPicker(true)),
     },
-    { name: t("/nouveau", "/new"), hint: t("Commencer une nouvelle conversation", "Start a new conversation"), run: () => fresh(lessonNow && compact ? lessonNow : null) },
+    { name: t("/nouveau", "/new"), hint: t("Nouvelle conversation", "New conversation"), run: () => fresh(lessonNow && compact ? lessonNow : null) },
     {
       name: t("/réflexion", "/think"),
-      hint: think ? t("Couper la réflexion", "Turn thinking off") : t("Laisser l'IA réfléchir avant de répondre", "Let the AI think before answering"),
+      hint: think ? t("Couper la réflexion", "Turn thinking off") : t("Réfléchir avant de répondre", "Think before answering"),
       run: toggleThink,
     },
   ];
-  if (lesson) commands.splice(1, 0, { name: t("/sans-leçon", "/no-lesson"), hint: t("Retirer la leçon de la conversation", "Remove the lesson from the conversation"), run: () => void attach(null) });
+  if (lesson) commands.splice(1, 0, { name: t("/sans-leçon", "/no-lesson"), hint: t("Retirer la leçon", "Remove the lesson"), run: () => void attach(null) });
   const typed = draft.trimStart();
   const query = typed.startsWith("/") && !/\s/.test(typed) ? fold(typed) : null;
   const matches = query !== null ? commands.filter((c) => fold(c.name).startsWith(query)) : [];
@@ -347,10 +308,10 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
   };
 
   const placeholder = lesson
-    ? t("Un mot, une phrase, la grammaire de la leçon…", "A word, a sentence, the grammar of the lesson…")
+    ? t("Une question sur la leçon", "A question about the lesson")
     : compact
-      ? t("Posez votre question…", "Ask your question…")
-      : t(`Posez une question, ou écrivez ${inLang(lang)}…`, `Ask a question, or write ${inLang(lang)}…`);
+      ? t("Une question", "A question")
+      : t(`Une question, ou une phrase ${inLang(lang)}`, `A question, or a sentence ${inLang(lang)}`);
 
   return (
     <div className="composer-wrap">
@@ -440,10 +401,7 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
             className={`think-toggle ${think ? "on" : ""}`}
             onClick={toggleThink}
             aria-pressed={think}
-            title={t(
-              "Avec la réflexion, l'IA raisonne avant de répondre : plus juste pour les questions difficiles, mais plus lent.",
-              "With thinking, the AI reasons before answering: more accurate for difficult questions, but slower.",
-            )}
+            title={t("Plus juste, plus lent", "More accurate, slower")}
           >
             <Icon name="bulb" size={14} />
             {t("Réflexion", "Thinking")}
@@ -455,14 +413,13 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
                   open={effortMenu}
                   onClose={() => setEffortMenu(false)}
                   anchor={
-                    <button className="effort-btn" onClick={() => setEffortMenu((o) => !o)} aria-expanded={effortMenu} title={t("Effort : la longueur de la réflexion", "Effort: how long the AI thinks")}>
+                    <button className="effort-btn" onClick={() => setEffortMenu((o) => !o)} aria-expanded={effortMenu} title={t("Durée de la réflexion", "Thinking time")}>
                       {efforts().find((x) => x.value === effort)?.label ?? t("Équilibré", "Balanced")}
                       <Icon name="chevron" size={13} />
                     </button>
                   }
                 >
                   <div className="effort-menu" role="menu">
-                    <span className="eyebrow">{t("Effort de réflexion", "Thinking effort")}</span>
                     {efforts().map((x) => (
                       <button
                         key={x.value}
@@ -481,7 +438,6 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
                         </span>
                         <span>
                           <strong>{x.label}</strong>
-                          <small>{x.hint}</small>
                         </span>
                         {effort === x.value && <Icon name="check" size={14} />}
                       </button>
@@ -493,7 +449,7 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
           </AnimatePresence>
           <span style={{ flex: 1 }} />
           {busy ? (
-            <button className="send stop" onClick={() => void stop()} aria-label={t("Arrêter la réponse", "Stop the answer")} title={t("Arrêter la réponse (ce qui est écrit est gardé)", "Stop the answer (what is written is kept)")}>
+            <button className="send stop" onClick={() => void stop()} aria-label={t("Arrêter la réponse", "Stop the answer")} title={t("Arrêter", "Stop")}>
               <Icon name="stop" size={13} />
             </button>
           ) : (
@@ -503,7 +459,11 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
           )}
         </div>
       </div>
-      {!compact && <p className="composer-hint">{t("Entrée pour envoyer, Maj + Entrée pour aller à la ligne, / pour les commandes", "Return to send, Shift + Return for a new line, / for commands")}</p>}
+      {!compact && (
+        <p className="composer-hint">
+          {online.chat ? t(`${online.provider.name} répond en ligne`, `${online.provider.name} answers online`) : t("Tout reste sur votre Mac", "Everything stays on your Mac")}
+        </p>
+      )}
     </div>
   );
 }
@@ -562,18 +522,16 @@ function LessonPicker({ lang, now, onPick }: { lang: LangCode; now: LessonRef | 
   }, [lessons, now]);
   return (
     <div className="lesson-pick" role="menu">
-      <span className="eyebrow">{t("Joindre une leçon", "Attach a lesson")}</span>
       {lessons === null ? (
         <div className="skeleton" style={{ height: 30, margin: "6px 8px" }} />
       ) : shown.length === 0 ? (
-        <p className="muted">{t("Aucune leçon dans cette langue pour l'instant.", "No lessons in this language yet.")}</p>
+        <p className="muted">{t("Aucune leçon", "No lessons")}</p>
       ) : (
         shown.map((l) => (
           <button key={l.id} role="menuitem" onClick={() => onPick({ id: l.id, title: l.title })}>
-            <Icon name={l.id === now?.id ? "book" : "text"} size={14} />
             <span>
               <strong>{l.title}</strong>
-              <small>{l.id === now?.id ? t("Lecture en cours", "Now reading") : l.collection || count(l.word_count, "mot", "mots", "word", "words")}</small>
+              <small>{l.id === now?.id ? t("En cours", "Now reading") : l.collection || count(l.word_count, "mot", "mots", "word", "words")}</small>
             </span>
           </button>
         ))

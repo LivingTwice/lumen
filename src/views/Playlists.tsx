@@ -2,17 +2,17 @@ import { AnimatePresence, Reorder, motion, useDragControls } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookCover, Cover, KIND, PlaylistCover } from "../components/Cover";
 import { Icon } from "../components/Icon";
-import { Menu, Orb, Segmented, Sheet, useGlow } from "../components/ui";
+import { Menu, Mark, PaneMeter, Segmented, Sheet } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { confirmAsk } from "../lib/dialogs";
 import { count, t } from "../lib/i18n";
-import { inLang, langInfo } from "../lib/langs";
 import { isWindows } from "../lib/platform";
 import { bookView, formatLength, isBook, lessonsOf, listenSecs, markRead, playPlaylist, plural, progressOf, readBook } from "../lib/playlists";
-import { formatDuration, useApp } from "../lib/store";
+import { formatDuration, useApp, useLang } from "../lib/store";
 import type { LessonSummary, Playlist, PlaylistPatch } from "../lib/types";
+import { LibHead } from "./library/LibHead";
 
-const SPRING = { type: "spring", stiffness: 260, damping: 28 } as const;
+const SPRING = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as const;
 
 /** Durée (audio, vidéo) ou longueur (texte) d'une leçon, en quelques caractères. */
 function lengthOf(l: LessonSummary): string {
@@ -27,7 +27,7 @@ function subtitleOf(l: LessonSummary, inBook = false): string {
 }
 
 export function Playlists() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useLang();
   const version = useApp((s) => s.libraryVersion);
   const playlistId = useApp((s) => s.playlistId);
   const openPlaylist = useApp((s) => s.openPlaylist);
@@ -128,11 +128,11 @@ export function Playlists() {
     <>
       <AnimatePresence mode="wait" initial={false}>
         {open && all ? (
-          <motion.div key={`pl-${open.id}`} className="pl-view" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 18 }} transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}>
+          <motion.div key={`pl-${open.id}`} className="pl-view" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 18 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
             <PlaylistPage p={open} all={all} onUpdate={(patch) => update(open.id, patch)} onDelete={() => remove(open)} onAdd={() => setPicker(open.id)} />
           </motion.div>
         ) : (
-          <motion.div key="home" className="pl-view" initial={{ opacity: 0, x: -18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -18 }} transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}>
+          <motion.div key="home" className="pl-view" initial={{ opacity: 0, x: -18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -18 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
             <PlaylistsHome lists={lists} all={all} onCreate={startNaming} onDelete={remove} />
           </motion.div>
         )}
@@ -198,37 +198,28 @@ async function markPlaylist(p: Playlist, ls: LessonSummary[], read: boolean) {
 // ---------- toutes les playlists ----------
 
 function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] | null; all: LessonSummary[] | null; onCreate(): void; onDelete(p: Playlist): void }) {
-  const lang = useApp((s) => s.lang)();
   return (
     <>
       <div className="titlebar drag" data-tauri-drag-region />
       <div className="view">
         <div className="view-inner">
-          <header className="page-head">
-            <div>
-              <h1>Playlists</h1>
-              <p>{lists && lists.length ? `${plural(lists.length, "playlist", "playlist")} ${inLang(lang)}` : t("Vos leçons, dans l'ordre qui vous plaît", "Your lessons, in the order you like")}</p>
-            </div>
+          <LibHead at="playlists">
             {lists && lists.length > 0 && (
               <button className="btn soft" onClick={onCreate}>
-                <Icon name="plus" size={16} /> {t("Nouvelle playlist", "New playlist")}
+                {t("Nouvelle playlist", "New playlist")}
               </button>
             )}
-          </header>
+          </LibHead>
 
           {lists && all && lists.length === 0 && (
             <div className="empty">
-              <Orb size={48} />
-              <h3>{t("Des leçons qui s'enchaînent", "Lessons that flow into one another")}</h3>
-              <p>
-                {t(
-                  "Rassemblez des leçons dans une playlist : à l'écoute, chacune laisse place à la suivante, comme une émission. Idéal pour une série de podcasts, un livre audio ou vos révisions du matin.",
-                  "Gather lessons in a playlist: as you listen, each one gives way to the next, like a show. Perfect for a podcast series, an audiobook or your morning review.",
-                )}
-              </p>
-              <button className="btn primary lg glow" onClick={onCreate} style={{ marginTop: 8 }}>
-                <Icon name="plus" size={16} stroke={2} /> {t("Créer une playlist", "Create a playlist")}
-              </button>
+              <Mark size={44} />
+              <h3>{t("Des leçons qui s'enchaînent", "Lessons back to back")}</h3>
+              <div className="empty-actions">
+                <button className="btn primary lg" onClick={onCreate}>
+                  {t("Créer une playlist", "Create a playlist")}
+                </button>
+              </div>
             </div>
           )}
 
@@ -239,19 +230,6 @@ function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] |
                   <PlaylistCard key={p.id} p={p} ls={lessonsOf(p, all)} index={i} onDelete={() => onDelete(p)} />
                 ))}
               </AnimatePresence>
-              <motion.button
-                layout
-                className="pl-new"
-                onClick={onCreate}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...SPRING, delay: Math.min(lists.length, 12) * 0.035 }}
-              >
-                <span className="pl-new-plus">
-                  <Icon name="plus" size={20} stroke={1.8} />
-                </span>
-                {t("Nouvelle playlist", "New playlist")}
-              </motion.button>
             </motion.div>
           )}
         </div>
@@ -263,7 +241,6 @@ function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] |
 function PlaylistCard({ p, ls, index, onDelete }: { p: Playlist; ls: LessonSummary[]; index: number; onDelete(): void }) {
   const openPlaylist = useApp((s) => s.openPlaylist);
   const playing = useApp((s) => s.queue === p.id && s.lessonId !== null);
-  const glow = useGlow<HTMLDivElement>();
   const [menu, setMenu] = useState(false);
   const done = ls.filter((l) => l.completed).length;
   const allDone = ls.length > 0 && done === ls.length;
@@ -277,13 +254,8 @@ function PlaylistCard({ p, ls, index, onDelete }: { p: Playlist; ls: LessonSumma
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ ...SPRING, delay: Math.min(index, 12) * 0.035 }}
-      className="lesson-card pl-card glow-surface"
-      ref={glow.ref}
-      onMouseMove={glow.onMouseMove}
+      className="lesson-card pl-card"
     >
-      {/* deux feuillets dépassent derrière la couverture : une pile de leçons */}
-      <span className="pl-layer one" aria-hidden="true" />
-      <span className="pl-layer two" aria-hidden="true" />
       <button className="lesson-hit" onClick={() => openPlaylist(p.id)} aria-label={t(`Ouvrir la playlist ${p.name}`, `Open the playlist ${p.name}`)} />
       <div className="pl-cover-wrap">
         {book ? <BookCover lesson={book.ls[0]} title={p.name} /> : <PlaylistCover lessons={ls} seed={p.id} />}
@@ -302,32 +274,17 @@ function PlaylistCard({ p, ls, index, onDelete }: { p: Playlist; ls: LessonSumma
         )}
       </div>
       <div className="lesson-body">
-        <span className={`lesson-collection ${playing ? "pl-live" : ""}`}>{playing ? (book ? t("En cours de lecture", "Reading now") : t("En cours d'écoute", "Now playing")) : book ? t("Livre", "Book") : "Playlist"}</span>
         <h3 className="lesson-title">{p.name}</h3>
-        <div className="lesson-meta">
-          <span className="num">{book ? count(ls.length, "chapitre", "chapitres", "chapter", "chapters") : plural(ls.length, "leçon", "lesson")}</span>
-          {secs > 0 && (
-            <>
-              <span className="sep" />
-              <span className="num">{formatLength(secs)}</span>
-            </>
-          )}
-          {p.looping && !book && (
-            <>
-              <span className="sep" />
-              <span className="pl-looping" title={t("En boucle", "Looping")}>
-                <Icon name="repeat" size={13} stroke={2} /> {t("En boucle", "Loop")}
-              </span>
-            </>
-          )}
-        </div>
+        <p className="lesson-from num">
+          <span>{book ? count(ls.length, "chapitre", "chapitres", "chapter", "chapters") : plural(ls.length, "leçon", "lesson")}</span>
+          {secs > 0 && <span>{formatLength(secs)}</span>}
+          {p.looping && !book && <span>{t("en boucle", "looping")}</span>}
+        </p>
         {ls.length > 0 && (
-          <div className="lesson-known" title={t(`${done} leçon${done > 1 ? "s" : ""} terminée${done > 1 ? "s" : ""} sur ${ls.length}`, `${done} of ${ls.length} lessons finished`)}>
-            <div className="bar">
-              <i style={{ width: `${(done / ls.length) * 100}%` }} />
-            </div>
+          <div className="lesson-meta">
+            <PaneMeter value={(done / ls.length) * 100} of={Math.min(10, ls.length)} title={t(`${done} sur ${ls.length} terminée${done > 1 ? "s" : ""}`, `${done} of ${ls.length} finished`)} />
             <span className="num">
-              {done} / {ls.length}
+              {playing ? (book ? t("En cours de lecture", "Reading now") : t("En cours d'écoute", "Now playing")) : t(`${done} sur ${ls.length}`, `${done} of ${ls.length}`)}
             </span>
           </div>
         )}
@@ -367,7 +324,6 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
   const openPlaylist = useApp((s) => s.openPlaylist);
   const openLesson = useApp((s) => s.openLesson);
   const bump = useApp((s) => s.bumpLibrary);
-  const lang = useApp((s) => s.lang)();
   const toast = useApp((s) => s.toast);
   const ls = useMemo(() => lessonsOf(p, all), [p, all]);
   const byId = useMemo(() => new Map(ls.map((l) => [l.id, l])), [ls]);
@@ -524,33 +480,23 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const li = langInfo(lang);
-
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region>
-        <button className="btn sm ghost no-drag pl-back" onClick={() => openPlaylist(null)}>
-          <Icon name="back" size={15} /> Playlists
-        </button>
-      </div>
+      <div className="titlebar drag" data-tauri-drag-region />
       <motion.div className="view" layoutScroll>
-        {/* halo des couvertures derrière l'en-tête */}
-        <div className="pl-ambient" aria-hidden="true">
-          {book ? <BookCover lesson={book.ls[0]} title={p.name} bare /> : <PlaylistCover lessons={ls} seed={p.id} />}
-        </div>
         <div className="view-inner">
+          <button className="text-btn pl-back" onClick={() => openPlaylist(null)}>
+            <Icon name="back" size={15} /> Playlists
+          </button>
           <header className="pl-hero">
             {book ? (
               <div className="pl-cover pl-big book-big">
-                <BookCover lesson={book.ls[0]} title={p.name} progress={book.progress} label={count(ls.length, "chapitre", "chapitres", "chapter", "chapters")} editable also={book.ls.slice(1).map((l) => l.id)} />
+                <BookCover lesson={book.ls[0]} title={p.name} progress={book.progress} editable also={book.ls.slice(1).map((l) => l.id)} />
               </div>
             ) : (
               <PlaylistCover lessons={ls} seed={p.id} big />
             )}
             <div className="pl-hero-body">
-              <span className="eyebrow">
-                {book ? t("Livre", "Book") : "Playlist"} · {li.name}
-              </span>
               {editing ? (
                 <input
                   className="pl-title-input display"
@@ -575,31 +521,30 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
               )}
               <p className="pl-meta num">
                 {book ? count(ls.length, "chapitre", "chapitres", "chapter", "chapters") : plural(ls.length, "leçon", "lesson")}
-                {secs > 0 && t(` · ${formatLength(secs)} d'écoute`, ` · ${formatLength(secs)} of listening`)}
+                {secs > 0 && ` · ${formatLength(secs)}`}
                 {words > 0 && ` · ${count(words, "mot", "mots", "word", "words")}`}
                 {done > 0 && (book ? t(` · ${done} lu${done > 1 ? "s" : ""}`, ` · ${done} read`) : t(` · ${done} terminée${done > 1 ? "s" : ""}`, ` · ${done} finished`))}
-                {book && book.progress > 0.005 && t(` · ${Math.round(book.progress * 100)} % du livre`, ` · ${Math.round(book.progress * 100)}% of the book`)}
               </p>
               <div className="pl-actions">
                 {book ? (
-                  <button className="btn primary lg glow" onClick={() => readBook(book)}>
+                  <button className="btn primary lg" onClick={() => readBook(book)}>
                     <Icon name="book" size={16} /> {book.started ? t("Reprendre la lecture", "Continue reading") : t("Commencer la lecture", "Start reading")}
                   </button>
                 ) : (
                   <>
-                    <button className="btn primary lg glow" onClick={() => playPlaylist(p)} disabled={!ls.length}>
+                    <button className="btn primary lg" onClick={() => playPlaylist(p)} disabled={!ls.length}>
                       <Icon name="play" size={15} /> {resume ? t("Reprendre", "Resume") : t("Écouter", "Play")}
                     </button>
-                    <button className="btn outline lg" onClick={onAdd}>
+                    <button className="btn soft lg" onClick={onAdd}>
                       <Icon name="plus" size={16} /> {t("Ajouter des leçons", "Add lessons")}
                     </button>
                     <button
-                      className={`btn lg pl-loop ${p.looping ? "soft on" : "outline"}`}
+                      className={`btn lg pl-loop ${p.looping ? "soft on" : "soft"}`}
                       onClick={() => onUpdate({ looping: !p.looping })}
                       aria-pressed={p.looping}
                       title={
                         p.looping
-                          ? t("En boucle : après la dernière leçon, l'écoute reprend à la première", "Looping: after the last lesson, listening starts again from the first")
+                          ? t("Après la dernière leçon, la première", "After the last lesson, the first one")
                           : t("Lire la playlist en boucle", "Loop the playlist")
                       }
                     >
@@ -608,7 +553,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
                   </>
                 )}
                 {book && book.hasMedia && (
-                  <button className="btn outline lg" onClick={() => playPlaylist(p, book.at.id)}>
+                  <button className="btn soft lg" onClick={() => playPlaylist(p, book.at.id)}>
                     <Icon name="play" size={15} /> {t("Écouter", "Play")}
                   </button>
                 )}
@@ -645,13 +590,12 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
                   </button>
                 </Menu>
               </div>
-              {resume && <p className="pl-resume muted">{t(`Reprise à « ${resume.title} »`, `Resumes at “${resume.title}”`)}</p>}
-            </div>
+                          </div>
           </header>
 
           {ls.length === 0 ? (
             <div className="pl-empty">
-              <p>{t("Cette playlist attend ses premières leçons.", "This playlist is waiting for its first lessons.")}</p>
+              <p>{t("Aucune leçon", "No lessons")}</p>
               <button className="btn soft" onClick={onAdd}>
                 <Icon name="plus" size={15} /> {t("Ajouter des leçons", "Add lessons")}
               </button>
@@ -660,7 +604,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
             <>
               <div className="pl-listbar">
                 <button className={`btn sm ${selecting ? "soft" : "ghost"}`} onClick={() => (selecting ? stopSelect() : startSelect())} aria-pressed={selecting}>
-                  <Icon name="check" size={15} stroke={2.4} /> {selecting ? t("Terminé", "Done") : t("Sélectionner", "Select")}
+                  {selecting ? t("Terminé", "Done") : t("Sélectionner", "Select")}
                 </button>
               </div>
               <Reorder.Group as="ol" axis="y" values={order} onReorder={setOrder} className={`pl-list ${selecting ? "selecting" : ""}`}>
@@ -703,7 +647,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
               initial={{ opacity: 0, y: 22, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 14, scale: 0.97, transition: { duration: 0.16, ease: "easeOut" } }}
-              transition={{ type: "spring", stiffness: 380, damping: 30 }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
             >
               <span className="lib-selcount num" aria-live="polite">
                 {picked.size
@@ -826,7 +770,7 @@ function Row({
             <Icon name="check" size={11} stroke={3} />
           </span>
         ) : current ? (
-          <Orb size={10} />
+          <Mark size={10} />
         ) : (
           index + 1
         )}
@@ -985,7 +929,7 @@ function LessonPicker({ p, all, onClose, onChange }: { p: Playlist | null; all: 
             </button>
           );
         })}
-        {list.length === 0 && <p className="muted pick-none">{all.length ? t("Aucune leçon ne correspond.", "No lesson matches.") : t("Votre bibliothèque est encore vide : importez d'abord des leçons.", "Your library is still empty: import some lessons first.")}</p>}
+        {list.length === 0 && <p className="muted pick-none">{all.length ? t("Aucun résultat", "No results") : t("La bibliothèque est vide", "The library is empty")}</p>}
       </div>
     </Sheet>
   );

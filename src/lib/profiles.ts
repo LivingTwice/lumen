@@ -22,8 +22,8 @@ export const PROFILES: Profile[] = [
     rays: 1,
     get desc() {
       return isIOS
-        ? t("Rapide sur tous les iPhone, et léger pour la batterie. Traductions justes pour les textes simples.", "Fast on every iPhone, and easy on the battery. Accurate translations for simple texts.")
-        : t("Très rapide sur tous les Mac. Traductions justes pour les textes simples.", "Very fast on every Mac. Accurate translations for simple texts.");
+        ? t("Très rapide, pour les textes simples", "Very fast, for simple texts")
+        : t("Très rapide, pour les textes simples", "Very fast, for simple texts");
     },
     size: 533e6,
   },
@@ -35,8 +35,8 @@ export const PROFILES: Profile[] = [
     rays: 2,
     get desc() {
       return isIOS
-        ? t("Le meilleur compromis entre finesse et vitesse, pour les iPhone de 8 Go de mémoire et plus.", "The best trade-off between nuance and speed, for iPhones with 8 GB of memory or more.")
-        : t("Le meilleur compromis entre finesse et vitesse. Recommandé.", "The best trade-off between nuance and speed. Recommended.");
+        ? t("Fin et rapide, dès 8 Go de mémoire", "Fine and fast, from 8 GB of memory")
+        : t("Fin et rapide, conseillé", "Fine and fast, recommended");
     },
     size: 1281e6,
   },
@@ -48,8 +48,8 @@ export const PROFILES: Profile[] = [
     rays: 3,
     get desc() {
       return isIOS
-        ? t("Les nuances les plus fines, pour les iPhone de 12 Go de mémoire et les iPad à puce M.", "The finest nuances, for iPhones with 12 GB of memory and iPads with an M chip.")
-        : t("Les nuances les plus fines. 16 Go de mémoire conseillés.", "The finest nuances. 16 GB of memory recommended.");
+        ? t("Le plus fin, dès 12 Go de mémoire", "The finest, from 12 GB of memory")
+        : t("Le plus fin, dès 16 Go de mémoire", "The finest, from 16 GB of memory");
     },
     size: 2741e6,
   },

@@ -10,31 +10,24 @@
   display: flex;
 }
 .chat-side {
-  width: 280px;
+  width: 300px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 0 12px 16px;
-  border-right: 1px solid var(--border);
+  padding: 20px 12px 16px 32px;
 }
 .chat-side-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px 0 8px;
+  padding: 0 0 20px 10px;
 }
 .chat-side-head h1 {
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
+  font-size: 32px;
+  font-weight: 440;
+  letter-spacing: -0.024em;
   line-height: 1.1;
-}
-.chat-side-sub {
-  padding: 4px 8px 16px;
-  font-size: 13px;
-  color: var(--muted);
 }
 .chat-list {
   flex: 1;
@@ -54,12 +47,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 10px;
   border: 0;
   border-radius: 10px;
   background: transparent;
   text-align: left;
-  transition: background-color 0.18s ease;
+  padding: 10px;
+  transition: background-color 0.14s ease;
 }
 .chat-item:hover {
   background: var(--chip);
@@ -70,24 +63,6 @@
   border-radius: 10px;
   background: var(--chip-hover);
   z-index: -1;
-}
-.chat-item-icon {
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--chip);
-  color: var(--muted);
-}
-.chat-item.on .chat-item-icon {
-  background: var(--light-veil);
-  color: var(--text);
-}
-.chat-item.new .chat-item-icon {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 .chat-item-text {
   flex: 1;
@@ -103,20 +78,17 @@
   text-overflow: ellipsis;
 }
 .chat-item-text strong {
-  font-size: 13.5px;
-  font-weight: 500;
-}
-.chat-item.on .chat-item-text strong {
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 440;
 }
 .chat-item-text small {
-  font-size: 12px;
   color: var(--muted);
+  font-size: 13px;
 }
 .chat-item-when {
   align-self: flex-start;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--faint);
   transition: opacity 0.15s ease;
 }
@@ -131,12 +103,10 @@
   place-items: center;
   border: 0;
   border-radius: 8px;
-  background: var(--bg-elev);
+  background: transparent;
   color: var(--muted);
-  box-shadow: var(--shadow-s);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease, color 0.15s ease;
 }
 .chat-item-row:hover .chat-item-del,
 .chat-item-del:focus-visible {
@@ -157,7 +127,6 @@
   flex-direction: column;
 }
 .chat-head {
-  height: 44px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -166,13 +135,14 @@
   width: 100%;
   margin: 0 auto;
   padding: 0 32px;
+  height: 60px;
 }
 .chat-head h2 {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 500;
+  font-size: 17px;
+  font-weight: 460;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -181,11 +151,10 @@
   flex: 1;
   min-width: 0;
   border: 0;
-  border-bottom: 1px solid var(--light-strong);
+  border-bottom: 1.5px solid var(--text);
   background: transparent;
   outline: none;
-  font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 17px;
   padding: 2px 0;
 }
 
@@ -216,109 +185,49 @@
   gap: 18px;
 }
 
-/* accueil d'une conversation vide : un astre se lève sur l'horizon */
 .chat-welcome {
   margin: auto 0;
   padding: 24px 0 8px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 12px;
-}
-.chat-dawn {
-  position: relative;
-  width: 160px;
-  height: 84px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 2px;
-}
-.chat-dawn::before {
-  content: "";
-  position: absolute;
-  inset: -16px -36px -6px;
-  background: var(--lantern);
-  filter: blur(8px);
-  animation: breathe 6s ease-in-out infinite;
-}
-.chat-dawn::after {
-  content: "";
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  bottom: 16px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--light), transparent);
-  opacity: 0.8;
-}
-.chat-dawn .orb {
-  margin-bottom: 20px;
+  gap: 28px;
 }
 .chat-welcome h2 {
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
-}
-.chat-welcome > p {
-  max-width: 480px;
-  text-wrap: pretty;
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: var(--muted);
+  font-size: 36px;
+  font-weight: 420;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
+  text-wrap: balance;
 }
 .chat.compact .chat-welcome h2 {
   font-size: 24px;
 }
-.chat.compact .chat-welcome > p {
-  font-size: 13.5px;
-}
 .chat-suggest {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-  max-width: 600px;
-  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
 }
 .chat.compact .chat-suggest {
-  grid-template-columns: 1fr;
+
 }
 .chat-suggest button {
-  padding: 11px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-elev);
-  font-size: 13.5px;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  font-size: 16px;
   line-height: 1.4;
   text-align: left;
-  color: var(--text);
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease;
+  color: var(--muted);
+  transition: color 0.14s ease;
 }
 .chat-suggest button:hover:not(:disabled) {
-  background: var(--light-veil);
-  border-color: var(--border-strong);
-  box-shadow: 0 0 22px var(--light-soft);
-}
-/* à compléter dans le champ : c'est l'apprenant qui choisit le sujet */
-.chat-suggest button.draft {
-  border-style: dashed;
+  color: var(--text);
 }
 .chat-suggest button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-.chat-private {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
 /* messages */
 .msg.user {
   display: flex;
@@ -326,16 +235,16 @@
 }
 .msg.user .bubble {
   max-width: 82%;
-  padding: 10px 15px;
-  border-radius: 18px 18px 6px 18px;
-  background: color-mix(in srgb, var(--light) 17%, var(--bg-elev));
-  border: 1px solid color-mix(in srgb, var(--light) 22%, transparent);
-  font-size: 14.5px;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--chip);
+  font-size: 16px;
 }
 .chat.compact .msg.user .bubble {
   max-width: 92%;
@@ -376,11 +285,11 @@
 
 /* texte mis en forme des réponses */
 .md {
-  font-size: 15px;
   line-height: 1.62;
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
+  font-size: 16px;
 }
 .chat.compact .md {
   font-size: 14px;
@@ -400,7 +309,7 @@
   margin: 4px 0;
 }
 .md li::marker {
-  color: var(--light-strong);
+  color: var(--faint);
 }
 .md li.d1 {
   margin-left: 18px;
@@ -409,12 +318,12 @@
   margin-left: 36px;
 }
 .md strong {
-  font-weight: 620;
+  font-weight: 520;
 }
 /* les exemples, souvent en italique, prennent la police de lecture */
 .md em {
   font-family: var(--font-read);
-  font-style: italic;
+  font-style: normal;
 }
 .md code {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -426,30 +335,28 @@
 .md .md-h {
   margin-top: 16px;
   font-size: 1.04em;
-  font-weight: 650;
+  font-weight: 540;
 }
 .md > .md-h:first-child {
   margin-top: 0;
 }
 .md blockquote {
   padding: 2px 0 2px 14px;
-  border-left: 3px solid var(--light);
   color: var(--muted);
+  border-left: 2px solid var(--border-strong);
 }
 .md-table {
   width: fit-content;
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 10px;
 }
 .md table {
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .md th,
 .md td {
-  padding: 7px 12px;
+  padding: 9px 20px 9px 0;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--border);
@@ -458,15 +365,15 @@
   border-bottom: 0;
 }
 .md th {
-  font-weight: 600;
-  background: var(--chip);
+  font-weight: 440;
+  color: var(--muted);
 }
 .md pre {
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--bg-sunk);
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12.5px;
+  font-size: 13px;
   white-space: pre-wrap;
 }
 .md hr {
@@ -474,7 +381,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* réponse qui s'écrit : une braise au bout de la dernière ligne */
+/* réponse qui s'écrit : une petite fenêtre au bout de la dernière ligne */
 .msg.ai.live .md > p:last-child::after,
 .msg.ai.live .md > ul:last-child > li:last-child::after,
 .msg.ai.live .md > ol:last-child > li:last-child::after,
@@ -482,46 +389,20 @@
   content: "";
   display: inline-block;
   width: 7px;
-  height: 7px;
+  height: 11px;
   margin-left: 6px;
-  border-radius: 50%;
+  border-radius: 3.5px 3.5px 1px 1px;
   background: var(--light-strong);
-  box-shadow: 0 0 10px var(--light);
+
   vertical-align: middle;
   animation: pulse 1s ease-in-out infinite;
 }
 
-.ember {
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--light-strong);
-  box-shadow: 0 0 12px var(--light);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-/* texte parcouru d'un reflet de lumière, pendant que l'IA travaille */
-.shimmer {
-  background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--light-strong) 50%, var(--muted) 65%, var(--muted) 100%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: text-sheen 2.4s linear infinite;
-}
-@keyframes text-sheen {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -150% 0;
-  }
-}
 .chat-reading {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13.5px;
+  font-size: 14px;
   min-height: 24px;
 }
 
@@ -530,16 +411,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px 4px;
-  border-radius: 12px;
-  background: var(--light-veil);
-  border: 1px solid color-mix(in srgb, var(--light) 30%, transparent);
 }
 .thought-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--muted);
 }
@@ -570,7 +447,7 @@ button.thought-head:hover {
 .thought-box {
   max-height: 92px;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--muted);
   white-space: pre-wrap;
@@ -584,9 +461,9 @@ button.thought-head:hover {
   margin-top: 6px;
   max-height: 340px;
   overflow: auto;
-  padding: 4px 0 4px 14px;
-  border-left: 2px solid var(--light-soft);
-  font-size: 12.5px;
+  padding: 4px 0 4px 16px;
+  border-left: 2px solid var(--border-strong);
+  font-size: 14px;
   line-height: 1.55;
   color: var(--muted);
   white-space: pre-wrap;
@@ -602,7 +479,7 @@ button.thought-head:hover {
   padding: 11px 13px;
   border-radius: 11px;
   background: color-mix(in srgb, var(--danger) 10%, transparent);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -622,17 +499,15 @@ button.thought-head:hover {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 8px 8px 12px;
-  border: 1px solid var(--border-strong);
   border-radius: 18px;
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-s);
-  transition: border-color 0.25s ease, box-shadow 0.35s ease;
+  padding: 10px 10px 10px 16px;
+  border: 0;
+  background: var(--chip);
+  box-shadow: none;
+  transition: box-shadow 0.14s ease;
 }
-/* le champ prend la lumière quand on écrit */
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--light-strong) 55%, var(--border-strong));
-  box-shadow: 0 0 0 4px var(--light-veil), 0 10px 30px var(--light-soft);
+  box-shadow: 0 0 0 2px var(--text);
 }
 .composer-context {
   display: flex;
@@ -645,13 +520,13 @@ button.thought-head:hover {
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  height: 26px;
   padding: 0 3px 0 10px;
-  border-radius: 999px;
-  background: var(--light-veil);
-  border: 1px solid color-mix(in srgb, var(--light) 35%, transparent);
-  font-size: 12px;
-  font-weight: 500;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--light-soft);
+  font-size: 13px;
+  font-weight: 440;
 }
 .lesson-chip > span {
   min-width: 0;
@@ -678,17 +553,15 @@ button.thought-head:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 999px;
-  background: transparent;
-  font-size: 12px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
   color: var(--muted);
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition: color 0.14s ease;
 }
 .ctx-btn:hover {
-  background: var(--chip);
   color: var(--text);
 }
 .composer-input {
@@ -697,9 +570,9 @@ button.thought-head:hover {
   outline: none;
   resize: none;
   background: transparent;
-  padding: 6px 2px 4px;
-  font-size: 14.5px;
   line-height: 1.5;
+  font-size: 16px;
+  padding: 6px 0 4px;
 }
 .composer-input::placeholder {
   color: var(--faint);
@@ -714,28 +587,25 @@ button.thought-head:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 11px 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  height: 30px;
+  margin-left: -8px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 9px;
   background: transparent;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
   color: var(--muted);
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease;
+  transition: color 0.14s ease, background-color 0.14s ease;
 }
 .think-toggle:hover {
   color: var(--text);
-  background: var(--chip);
 }
 .think-toggle.on {
-  color: var(--text);
-  background: var(--light-veil);
-  border-color: color-mix(in srgb, var(--light-strong) 50%, transparent);
-  box-shadow: 0 0 16px var(--light-soft);
+  color: var(--on-light);
+  background: var(--light);
 }
 .think-toggle.on .icon {
-  color: var(--light-strong);
+  color: inherit;
 }
 .effort-slot {
   display: inline-flex;
@@ -749,35 +619,35 @@ button.thought-head:hover {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 28px;
   padding: 0 8px 0 11px;
   border: 0;
-  border-radius: 999px;
-  background: var(--chip);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
   transition: background-color 0.18s ease;
+  height: 30px;
+  border-radius: 9px;
+  background: transparent;
+  font-weight: 440;
 }
 .effort-btn:hover {
   background: var(--chip-hover);
 }
 .send {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 50%;
+  border-radius: 11px;
   background: var(--text);
   color: var(--bg);
-  transition: opacity 0.2s ease, box-shadow 0.25s ease, transform 0.15s ease;
+  transition: opacity 0.14s ease;
 }
 .send:hover:not(:disabled) {
-  box-shadow: 0 0 0 4px var(--chip), 0 6px 18px var(--light-soft);
+  opacity: 0.86;
 }
 .send:active:not(:disabled) {
-  transform: scale(0.94);
+  opacity: 0.7;
 }
 .send:disabled {
   opacity: 0.3;
@@ -786,21 +656,11 @@ button.thought-head:hover {
 .send.stop {
   background: var(--chip-hover);
   color: var(--text);
-  animation: stop-halo 1.8s ease-in-out infinite;
-}
-@keyframes stop-halo {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 var(--light-soft);
-  }
-  50% {
-    box-shadow: 0 0 0 5px var(--light-veil);
-  }
 }
 .composer-hint {
   margin-top: 8px;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--faint);
 }
 
@@ -853,21 +713,17 @@ button.thought-head:hover {
 .chat-pop.slash code {
   min-width: 86px;
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 520;
 }
 .chat-pop.slash span {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 .effort-menu,
 .lesson-pick {
   display: flex;
   flex-direction: column;
-}
-.effort-menu .eyebrow,
-.lesson-pick .eyebrow {
-  padding: 6px 10px 6px;
 }
 .effort-menu button,
 .lesson-pick button {
@@ -896,30 +752,24 @@ button.thought-head:hover {
 .effort-menu strong,
 .lesson-pick strong {
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 480;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .effort-menu small,
 .lesson-pick small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.effort-menu small {
-  white-space: normal;
-}
 .lesson-pick .muted {
   padding: 6px 10px 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
-.lesson-pick .icon {
-  color: var(--muted);
-}
-/* niveau d'effort : trois barres qui s'allument */
+/* niveau d'effort : trois fenêtres qui s'allument */
 .effort-level {
   display: inline-flex;
   align-items: flex-end;
@@ -928,18 +778,10 @@ button.thought-head:hover {
   flex-shrink: 0;
 }
 .effort-level i {
-  width: 3px;
-  border-radius: 2px;
-  background: var(--border-strong);
-}
-.effort-level i:nth-child(1) {
-  height: 5px;
-}
-.effort-level i:nth-child(2) {
-  height: 9px;
-}
-.effort-level i:nth-child(3) {
-  height: 13px;
+  width: 5px;
+  height: 100%;
+  border-radius: 2.5px 2.5px 1px 1px;
+  background: var(--chip-hover);
 }
 .effort-level i:nth-child(1),
 .effort-level[data-level="medium"] i:nth-child(2),
@@ -973,7 +815,7 @@ button.thought-head:hover {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--muted);
   transition: color 0.2s ease;
@@ -986,21 +828,15 @@ button.thought-head:hover {
   inset: 0;
   z-index: -1;
   border-radius: 8px;
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-s);
+  background: var(--raised);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
-.tab-live,
-.nav-live {
+.tab-live{
   width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  height: 9px;
+  border-radius: 3px 3px 1px 1px;
   background: var(--light-strong);
-  box-shadow: 0 0 8px var(--light);
   animation: pulse 1.2s ease-in-out infinite;
-}
-.nav-live {
-  margin-left: auto;
-  margin-right: 2px;
 }
 .aside-body,
 .wp-pane,
@@ -1024,7 +860,7 @@ button.thought-head:hover {
   flex: 1;
   min-width: 0;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 480;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1032,32 +868,3 @@ button.thought-head:hover {
 }
 
 /* « Demander au chat », sous la traduction en contexte */
-.wp-ask {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-  padding: 7px 12px 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: transparent;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease;
-}
-.wp-ask .icon {
-  color: var(--muted);
-}
-.wp-ask:hover {
-  background: var(--light-veil);
-  border-color: var(--border-strong);
-  box-shadow: 0 0 22px var(--light-soft);
-}
-.wp-ask .wp-ask-go {
-  transition: transform 0.25s var(--ease-out);
-}
-.wp-ask:hover .wp-ask-go {
-  transform: translateX(2px);
-}

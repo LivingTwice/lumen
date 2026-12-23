@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Icon } from "../components/Icon";
-import { Orb } from "../components/ui";
+import { EASE, Mark } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { openSource } from "../lib/discover";
 import { t } from "../lib/i18n";
@@ -11,7 +11,7 @@ import type { GeminiModels } from "../lib/types";
 /** Page de Google AI Studio où l'on crée sa clé (gratuite, avec un compte Google). */
 export const GEMINI_KEY_URL = "https://aistudio.google.com/apikey";
 
-const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
+const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { duration: 0.24, ease: EASE } };
 
 /** « gemini-3.8-flash-tts » → « Gemini 3.8 Flash TTS ». */
 export function modelLabel(id: string): string {
@@ -83,8 +83,8 @@ export function GeminiKey({ compact = false }: { compact?: boolean }) {
       <AnimatePresence initial={false}>
         {busy && (
           <motion.div key="busy" className="key-note" {...enter}>
-            <Orb size={16} />
-            <span>{t("Lumen demande à Google ce que cette clé permet…", "Lumen is asking Google what this key allows…")}</span>
+            <Mark size={16} />
+            <span>{t("Vérification…", "Checking…")}</span>
           </motion.div>
         )}
         {error && (
@@ -99,16 +99,13 @@ export function GeminiKey({ compact = false }: { compact?: boolean }) {
               <Icon name="check" size={13} stroke={2.4} />
             </span>
             <span>
-              {t(
-                `Clé prête. ${modelLabel(models.text[0])} écrira vos podcasts, ${modelLabel(models.tts[0])} leur donnera voix.`,
-                `Key ready. ${modelLabel(models.text[0])} will write your podcasts, ${modelLabel(models.tts[0])} will voice them.`,
-              )}
+              {t("Clé prête", "Key ready")}
             </span>
           </motion.div>
         )}
       </AnimatePresence>
       <span className="import-hint">
-        {t("Pas encore de clé ? Elle est gratuite avec un compte Google :", "No key yet? It's free with a Google account:")}{" "}
+        {t("Clé gratuite avec un compte Google :", "Free key with a Google account:")}{" "}
         <a
           className="link"
           href={GEMINI_KEY_URL}
@@ -119,7 +116,7 @@ export function GeminiKey({ compact = false }: { compact?: boolean }) {
         >
           aistudio.google.com/apikey <Icon name="external" size={12} stroke={2} />
         </a>
-        {t(", bouton « Create API key ». Elle reste sur ce Mac.", ", “Create API key” button. It stays on this Mac.")}
+        {t(". Elle reste sur ce Mac", ". It stays on this Mac")}
       </span>
     </div>
   );
@@ -137,12 +134,6 @@ export function PodcastSection() {
         <div className="set-row">
           <div className="grow">
             <strong>{t("Clé Gemini", "Gemini key")}</strong>
-            <span>
-              {t(
-                "Gemini est l'IA en ligne de Google. Avec votre clé, il écrit le podcast à votre niveau puis le dit à une ou deux voix ; Whisper cale ensuite la lanterne sur ce Mac.",
-                "Gemini is Google's online AI. With your key, it writes the podcast at your level, then voices it with one or two voices; Whisper then sets the lantern on this Mac.",
-              )}
-            </span>
           </div>
         </div>
         <div className="set-row">
@@ -152,7 +143,6 @@ export function PodcastSection() {
           <div className="set-row">
             <div className="grow">
               <strong>{t("Créer un podcast", "Create a podcast")}</strong>
-              <span>{t("Importer › Podcast : un sujet, un niveau, une durée.", "Import › Podcast: a topic, a level, a length.")}</span>
             </div>
             <button className="btn sm" onClick={() => openImport(undefined, "podcast")}>
               <Icon name="podcast" size={14} /> {t("Commencer", "Start")}
@@ -169,10 +159,7 @@ export function PodcastSection() {
           <div className="grow">
             <strong>{t("Ce qui part en ligne", "What goes online")}</strong>
             <span>
-              {t(
-                "Seulement le sujet, vos précisions et, si vous le demandez, jusqu'à 25 mots que vous étudiez. Vos leçons, votre vocabulaire et votre progression restent sur ce Mac. Avec une clé gratuite, Google peut se servir de ces demandes pour améliorer ses modèles ; le quota gratuit se renouvelle chaque jour.",
-                "Only the topic, your wishes and, if you ask for it, up to 25 words you're studying. Your lessons, vocabulary and progress stay on this Mac. With a free key, Google may use these requests to improve its models; the free quota renews every day.",
-              )}
+              {t("Le sujet, les précisions et au plus 25 mots à l'étude. Avec une clé gratuite, Google peut s'en servir pour améliorer ses modèles.", "The topic, the details and at most 25 words you're learning. With a free key, Google may use them to improve its models.")}
             </span>
           </div>
         </div>
@@ -180,10 +167,7 @@ export function PodcastSection() {
           <div className="grow">
             <strong>{t("Et Gemini Notebook ?", "What about Gemini Notebook?")}</strong>
             <span>
-              {t(
-                "Gemini Notebook (autrefois NotebookLM) ne s'ouvre pas aux autres applications : Lumen ne peut pas le piloter. Il passe donc par Gemini lui-même, qui a les mêmes voix et tient mieux le niveau. Vous pouvez aussi créer un aperçu audio dans Gemini Notebook et déposer le fichier dans Lumen : il sera transcrit.",
-                "Gemini Notebook (formerly NotebookLM) isn't open to other apps: Lumen can't drive it. So Lumen goes through Gemini itself, which has the same voices and keeps to your level better. You can also make an Audio Overview in Gemini Notebook and drop the file into Lumen: it will be transcribed.",
-              )}
+              {t("Lumen ne peut pas le piloter. Déposez un de ses aperçus audio dans Lumen, il sera transcrit.", "Lumen can't drive it. Drop one of its Audio Overviews into Lumen and it will be transcribed.")}
             </span>
           </div>
         </div>

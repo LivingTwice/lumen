@@ -294,7 +294,7 @@ export function VideoStage({ lesson, tokens, terms, cursor, playing, onHost, onW
       transition={
         calm
           ? { duration: 0 }
-          : { height: { duration: 0.42, ease: [0.2, 0.8, 0.2, 1] }, opacity: hidden ? { duration: 0.2 } : { duration: 0.34, delay: 0.1 } }
+          : { height: { duration: 0.42, ease: [0.22, 1, 0.36, 1] }, opacity: hidden ? { duration: 0.2 } : { duration: 0.34, delay: 0.1 } }
       }
       onAnimationStart={() => setClip(true)}
       onAnimationComplete={() => setClip(hidden)}
@@ -307,14 +307,13 @@ export function VideoStage({ lesson, tokens, terms, cursor, playing, onHost, onW
           <div className="video-host" ref={setHost} />
           {!hasVideo && (
             <div className="video-missing">
-              <span className="orb" style={{ width: 34, height: 34, ["--s" as string]: "34px" }} />
               {canFetch ? (
                 fetching === null ? (
                   <>
                     <strong>
                       {broken
                         ? t("Cette vidéo ne se lit pas sur ce Mac", "This video doesn't play on this Mac")
-                        : t("L'image de cette vidéo n'a pas encore été téléchargée", "The picture of this video hasn't been downloaded yet")}
+                        : t("Vidéo à télécharger", "Video not downloaded")}
                     </strong>
                     <button className="btn sm video-get" onClick={(e) => (e.stopPropagation(), fetchVideo())}>
                       <Icon name="download" size={14} /> {broken ? t("La télécharger à nouveau", "Download it again") : t("Télécharger la vidéo", "Download the video")}
@@ -345,7 +344,7 @@ export function VideoStage({ lesson, tokens, terms, cursor, playing, onHost, onW
               <button className={`icon-btn ${showTr ? "on" : ""}`} onClick={() => setSetting("video_translate", showTr ? "0" : "1")} aria-label={t("Sous-titres traduits", "Translated subtitles")}
                 title={t("Sous-titres traduits en français", "Subtitles translated into English")}
               >
-                <span style={{ fontSize: 11, fontWeight: 700 }}>{t("FR", "EN")}</span>
+                <span style={{ fontSize: 11, fontWeight: 520 }}>{t("FR", "EN")}</span>
               </button>
             ) : (
               <button className="icon-btn" onClick={() => setSetting("video_size", size === "large" ? "compact" : "large")} aria-label={size === "large" ? t("Réduire la vidéo", "Make the video smaller") : t("Agrandir la vidéo", "Make the video larger")}
@@ -398,8 +397,8 @@ export function VideoStage({ lesson, tokens, terms, cursor, playing, onHost, onW
               </>
             ) : (
               <p className="sub-hint">
-                {t("Les sous-titres s'affichent ici pendant la lecture. Touchez un mot : sa traduction apparaît à droite.", "Subtitles appear here while the video plays. Tap a word: its translation appears on the right.")}
-                <span>{t("Espace : lecture · Échap : quitter le plein écran", "Space: play · Esc: exit full screen")}</span>
+                {t("Les sous-titres s'affichent ici pendant la lecture", "Subtitles appear here while the video plays")}
+                <span>{t("Espace : lecture · Échap : quitter", "Space: play · Esc: exit")}</span>
               </p>
             )}
           </div>

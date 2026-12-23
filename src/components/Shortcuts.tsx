@@ -1,4 +1,3 @@
-import { motion } from "motion/react";
 import { Fragment } from "react";
 import { t } from "../lib/i18n";
 import { closeShortcuts, useMenu } from "../lib/menu";
@@ -34,16 +33,26 @@ function groups(): { title: string; rows: Row[] }[] {
     {
       title: t("Partout", "Anywhere"),
       rows: [
+        { keys: [[M, "K"]], label: t("Aller à une leçon, un mot, un réglage", "Go to a lesson, a word, a setting") },
+        { keys: [isWindows ? [M, shift, "R"] : [shift, M, "R"]], label: t("Réviser les mots", "Review words") },
         { keys: [[M, "N"]], label: t("Nouvelle leçon", "New lesson") },
         { keys: [[M, "O"]], label: t("Ouvrir un fichier", "Open a file") },
         { keys: [[M, "L"]], label: t("Importer un lien", "Import a link") },
         { keys: [isWindows ? [M, shift, "N"] : [shift, M, "N"]], label: t("Nouvelle conversation", "New conversation") },
         { keys: [[M, "F"]], label: t("Rechercher", "Search") },
         { keys: [[M, "R"]], label: t("Reprendre la lecture", "Resume reading") },
-        { keys: [[M, "1…6"]], label: t("Bibliothèque, Découvrir… jusqu'à Progrès", "Library, Discover… up to Progress") },
+        { keys: [[M, "1…6"]], label: t("Accueil, Bibliothèque… jusqu'à Progrès", "Home, Library… up to Progress") },
         { keys: [[M, "S"]], label: t("Sauvegarder la progression", "Back up progress") },
         { keys: [[M, ","]], label: t("Réglages", "Settings") },
         ...(isWindows ? [{ keys: [[M, "/"]], label: t("Raccourcis clavier", "Keyboard shortcuts") }] : []),
+      ],
+    },
+    {
+      title: t("Pendant une révision", "During a review"),
+      rows: [
+        { keys: [[t("Espace", "Space")], [enter]], label: t("Montrer la réponse, passer au mot suivant", "Show the answer, go to the next word") },
+        { keys: [["←"], ["→"]], label: t("Pas su, su", "Didn't know, knew it") },
+        { keys: [["1…4"]], label: t("Choisir le niveau du mot", "Choose the word's level") },
       ],
     },
     {
@@ -51,7 +60,6 @@ function groups(): { title: string; rows: Row[] }[] {
       rows: [
         { keys: [[M, "="], [M, "-"]], label: t("Agrandir ou réduire le texte", "Bigger or smaller text") },
         { keys: [[M, "0"]], label: t("Taille d'origine", "Default size") },
-        { keys: [isWindows ? [M, "B"] : ["⌃", "⌘", "S"]], label: t("Barre latérale, dans une leçon", "Sidebar, in a lesson") },
         { keys: [isWindows ? [M, "I"] : ["⌃", "⌘", "I"]], label: t("Panneau du mot à droite ou flottant", "Word panel docked or floating") },
         { keys: [isWindows ? ["F11"] : ["⌃", "⌘", "F"]], label: t("Plein écran", "Full screen") },
       ],
@@ -85,15 +93,9 @@ export function Shortcuts() {
   return (
     <Sheet open={open} onClose={closeShortcuts} title={t("Raccourcis clavier", "Keyboard shortcuts")} width={780}>
       <div className="keys-grid">
-        {groups().map((g, gi) => (
-          <motion.section
-            key={g.title}
-            className="keys-group"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.06 + gi * 0.05, duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
-          >
-            <span className="eyebrow">{g.title}</span>
+        {groups().map((g) => (
+          <section key={g.title} className="keys-group">
+            <h3>{g.title}</h3>
             <ul>
               {g.rows.map((r) => (
                 <li key={r.label}>
@@ -113,7 +115,7 @@ export function Shortcuts() {
                 </li>
               ))}
             </ul>
-          </motion.section>
+          </section>
         ))}
       </div>
     </Sheet>

@@ -174,26 +174,12 @@ async function revealData() {
   await revealItemInDir(joinPath(dir, "lumen.db")).catch(() => {});
 }
 
-async function switchLang(code: LangCode) {
-  const app = useApp.getState();
-  if (app.lang() === code) return;
-  const v = app.view;
-  // une leçon, une conversation ou une playlist d'une autre langue n'ont plus leur place
-  // (on quitte la leçon avant : la lecture en cours change avec la langue)
-  app.go(v === "reader" || v === "chat" || v === "playlists" ? "library" : v);
-  await app.setSetting("lang", code);
-  await app.refreshKnown();
-}
+const switchLang = (code: LangCode) => useApp.getState().switchLang(code);
 
 /** Rouvre la lecture en cours de la langue étudiée. */
 function resumeLesson() {
   const a = useApp.getState();
   if (a.lessonId) a.openLesson(a.lessonId);
-}
-
-function toggleSidebar() {
-  const app = useApp.getState();
-  void app.setSetting("reader_sidebar", app.setting("reader_sidebar") === "0" ? "1" : "0");
 }
 
 async function toggleFullscreen() {
@@ -250,7 +236,7 @@ function sub(text: string, items: Item[], enabled = true): SubmenuOptions {
   return { text, items, enabled };
 }
 
-const LOOK_KEYS = ["read_font", "read_paper", "font_size", "line_height", "read_width", "reader_layout", "word_style", "word_panel", "theme", "reader_sidebar", "auto_turn", "media_rate", "tts_rate", "library_view", "video_show"] as const;
+const LOOK_KEYS = ["read_font", "read_paper", "font_size", "line_height", "read_width", "reader_layout", "word_style", "word_panel", "theme", "auto_turn", "media_rate", "tts_rate", "library_view", "video_show"] as const;
 
 /** Ce dont le menu dépend : il n'est refait que si cela change. */
 function snapshot() {
@@ -285,8 +271,8 @@ function appMenu(s: Snap): SubmenuOptions {
         About: {
           name: "Lumen",
           credits: t(
-            "Apprendre les langues en lisant et en écoutant. Toute l'intelligence tourne sur votre Mac.",
-            "Learn languages by reading and listening. All the intelligence runs on your Mac.",
+            "Apprendre une langue en lisant et en écoutant.",
+            "Learn a language by reading and listening.",
           ),
         },
       },
@@ -339,6 +325,7 @@ function editMenu(s: Snap): SubmenuOptions {
     act(t("Sélectionner des leçons", "Select Lessons"), () => window.dispatchEvent(new Event("lumen:select-lessons")), { on: !s.calm && s.view === "library" }),
     sep,
     act(t("Rechercher…", "Find…"), focusSearch, { key: "CmdOrCtrl+F", on: !s.calm }),
+    act(t("Aller à…", "Go to…"), () => useApp.getState().setPalette(!useApp.getState().palette), { key: "CmdOrCtrl+K", on: !s.calm }),
   ]);
 }
 
@@ -346,14 +333,14 @@ function viewMenu(s: Snap): SubmenuOptions {
   const app = () => useApp.getState();
   const on = !s.calm;
   const views: [View, string, string][] = [
-    ["library", t("Bibliothèque", "Library"), "1"],
-    ["discover", t("Découvrir", "Discover"), "2"],
-    ["playlists", t("Playlists", "Playlists"), "3"],
-    ["chat", t("Chat", "Chat"), "4"],
-    ["vocab", t("Vocabulaire", "Vocabulary"), "5"],
+    ["home", t("Accueil", "Home"), "1"],
+    ["library", t("Bibliothèque", "Library"), "2"],
+    ["discover", t("Découvrir", "Discover"), "3"],
+    ["vocab", t("Mots", "Words"), "4"],
+    ["chat", t("Chat", "Chat"), "5"],
     ["progress", t("Progrès", "Progress"), "6"],
   ];
-  const { theme, reader_sidebar: sidebar, library_view: shelf } = s.look;
+  const { theme, library_view: shelf } = s.look;
   const shelves: [string, string][] = [
     ["large", t("En grandes cartes", "as Large Cards")],
     ["small", t("En petites cartes", "as Small Cards")],
@@ -388,12 +375,6 @@ function viewMenu(s: Snap): SubmenuOptions {
       on,
     ),
     sep,
-    act(
-      sidebar === "0" ? t("Afficher la barre latérale", "Show Sidebar") : t("Masquer la barre latérale", "Hide Sidebar"),
-      toggleSidebar,
-      // hors leçon, la barre latérale est toujours là
-      { key: "Ctrl+CmdOrCtrl+S", on: on && s.view === "reader" },
-    ),
     // à droite du texte, ou flottant au-dessus du mot touché (lecture en grand sur un petit écran)
     pick(t("Panneau du mot flottant", "Floating Word Panel"), on && !!s.lesson?.float, onLesson((a) => a.panel()), { key: "Ctrl+CmdOrCtrl+I", on: on && !!s.lesson }),
     sub(
@@ -483,6 +464,7 @@ function lessonMenu(s: Snap): SubmenuOptions {
   const rates = playbackRates(!!l?.media);
   return sub(t("Leçon", "Lesson"), [
     act(t("Reprendre la lecture", "Resume Reading"), resumeLesson, { key: "CmdOrCtrl+R", on: !s.calm && s.resume }),
+    act(t("Réviser les mots", "Review Words"), () => app().go("review"), { key: "Shift+CmdOrCtrl+R", on: !s.calm }),
     sep,
     act(t("Lire ou mettre en pause", "Play or Pause"), onLesson((a) => a.toggle()), { on }),
     act(t("Reculer de 5 secondes", "Back 5 Seconds"), onLesson((a) => a.skip(-5)), { on: media }),
@@ -589,12 +571,12 @@ export function useAppMenu() {
 
 // ---------- Windows : les raccourcis sans la barre des menus ----------
 
-const VIEW_KEYS: View[] = ["library", "discover", "playlists", "chat", "vocab", "progress"];
+const VIEW_KEYS: View[] = ["home", "library", "discover", "vocab", "chat", "progress"];
 
 /**
  * Sous Windows, pas de barre des menus : ses raccourcis passent par Ctrl
- * (Ctrl+N, Ctrl+O, Ctrl+1 à 6…), F11 pour le plein écran, Ctrl+B pour la barre
- * latérale d'une leçon, Ctrl+I pour son panneau du mot (à droite ou flottant). Les chiffres se lisent à leur place sur le clavier
+ * (Ctrl+N, Ctrl+O, Ctrl+1 à 6…), F11 pour le plein écran, Ctrl+K pour aller partout,
+ * Ctrl+I pour son panneau du mot (à droite ou flottant). Les chiffres se lisent à leur place sur le clavier
  * (`code`) : sur un clavier AZERTY, Ctrl+1 se tape sans Maj. Les raccourcis du
  * navigateur (recharger, imprimer, chercher dans la page) n'ont pas leur place
  * dans une app. Appelé une fois, dans App.
@@ -616,7 +598,7 @@ export function useWindowsKeys() {
       }
       if (!e.ctrlKey || e.metaKey || e.altKey) return;
       const key = e.key.toLowerCase();
-      if (key === "p" || key === "g" || (key === "r" && e.shiftKey)) {
+      if (key === "p" || key === "g") {
         e.preventDefault();
         return;
       }
@@ -632,6 +614,7 @@ export function useWindowsKeys() {
       }
       if (key === "/" || e.code === "Slash") return run(openShortcuts);
       if (e.shiftKey && key === "n") return run(newChat);
+      if (e.shiftKey && key === "r") return run(() => app.go("review"));
       if (key === "=" || key === "+" || e.code === "NumpadAdd") return run(() => setSize((v) => v + 1));
       if (key === "-" || e.code === "NumpadSubtract") return run(() => setSize((v) => v - 1));
       if (e.code === "Digit0" || e.code === "Numpad0") return run(() => setSize(() => Number(LOOK_DEFAULTS.font_size)));
@@ -653,9 +636,8 @@ export function useWindowsKeys() {
           return run(focusSearch);
         case "r":
           return run(resumeLesson);
-        case "b":
-          if (app.view === "reader") run(toggleSidebar);
-          return;
+        case "k":
+          return run(() => app.setPalette(!app.palette));
         case "i":
           if (app.view === "reader") run(onLesson((a) => a.panel()));
           return;

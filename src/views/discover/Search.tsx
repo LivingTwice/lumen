@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CoverArt } from "../../components/Cover";
+import { CoverArt } from "../../components/CoverArt";
 import { Icon, type IconName } from "../../components/Icon";
 import { prefetchStream } from "../../components/Preview";
-import { Menu, Orb, useGlow } from "../../components/ui";
-import { grainTexture, youtubeId } from "../../lib/covers";
+import { Menu, Mark } from "../../components/ui";
+import { youtubeId } from "../../lib/covers";
 import { ago, cleanTitle, levelRange } from "../../lib/discover";
 import { count, formatNumber, t } from "../../lib/i18n";
 import { extractArticle } from "../../lib/importers";
@@ -45,38 +45,21 @@ export function seedOf(s: string): number {
   return h >>> 0;
 }
 
-function tabIcon(p: SearchTab): IconName {
-  switch (p) {
-    case "all":
-      return "sparkle";
-    case "youtube":
-      return "youtube";
-    case "music":
-      return "music";
-    case "podcast":
-      return "podcast";
-    case "wiki":
-      return "text";
-    case "dailymotion":
-      return "video";
-  }
-}
-
 /** Texte d'aide du champ : ce que la catégorie choisie permet de chercher. */
 function placeholderOf(tab: SearchTab, lang: LangCode): string {
   switch (tab) {
     case "all":
-      return t(`Une vidéo, une chanson, un podcast, un article ${inLang(lang)}… ou un lien`, `A video, a song, a podcast, an article ${inLang(lang)}… or a link`);
+      return t("Chercher une vidéo, une chanson, un podcast, un article, ou coller un lien", "Search for a video, a song, a podcast, an article, or paste a link");
     case "youtube":
-      return t(`Une vidéo YouTube ${inLang(lang)}… ou un lien`, `A YouTube video ${inLang(lang)}… or a link`);
+      return t(`Une vidéo YouTube ${inLang(lang)}`, `A YouTube video ${inLang(lang)}`);
     case "music":
       return t(`Une chanson ou un artiste ${inLang(lang)}`, `A song or an artist ${inLang(lang)}`);
     case "podcast":
       return t(`Un podcast ou une émission ${inLang(lang)}`, `A podcast or a show ${inLang(lang)}`);
     case "wiki":
-      return t(`Un article ${inLang(lang)} : un sujet, une personne, un lieu…`, `An article ${inLang(lang)}: a topic, a person, a place…`);
+      return t(`Un article ${inLang(lang)}`, `An article ${inLang(lang)}`);
     case "dailymotion":
-      return t(`Une vidéo Dailymotion ${inLang(lang)}… ou un lien`, `A Dailymotion video ${inLang(lang)}… or a link`);
+      return t(`Une vidéo Dailymotion ${inLang(lang)}`, `A Dailymotion video ${inLang(lang)}`);
   }
 }
 
@@ -120,7 +103,6 @@ function HitThumb({ hit, square }: { hit: SearchHit; square: boolean }) {
   return (
     <div className={`find-thumb ${square ? "square-cover" : ""}`}>
       <CoverArt seed={seedOf(hit.id)} hue={seedOf(hit.author || hit.platform) % 360} />
-      <span className="cover-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
       {hit.image && !failed && (
         <img
           className={`find-img ${shown ? "on" : ""}`}
@@ -131,7 +113,8 @@ function HitThumb({ hit, square }: { hit: SearchHit; square: boolean }) {
           onError={() => setFailed(true)}
         />
       )}
-      {hit.duration > 0 && <span className="find-duration num">{formatDuration(hit.duration)}</span>}
+      {hit.duration > 0 && <span className="cover-kind num">{formatDuration(hit.duration)}</span>}
+      {hit.lo > 0 && <span className="lv-chip">{levelRange(hit)}</span>}
       {hit.in_lang === false && hit.other_lang && (
         <span className="hit-lang" title={t(`Semble être en ${langName(hit.other_lang).toLowerCase()}`, `Seems to be in ${langName(hit.other_lang)}`)}>
           {hit.other_lang.toUpperCase()}
@@ -146,14 +129,13 @@ function langName(code: string): string {
 }
 
 /** Les paroles d'une chanson, dites en un mot. */
-function lyricsBadge(hit: SearchHit): { icon: IconName; text: string; on: boolean } {
-  if (!hit.lyrics) return { icon: "ban", text: t("Sans paroles", "No lyrics"), on: false };
-  return { icon: "lyrics", text: hit.lyrics.synced ? t("Paroles minutées", "Timed lyrics") : t("Paroles", "Lyrics"), on: true };
+function lyricsText(hit: SearchHit): string {
+  if (!hit.lyrics) return t("sans paroles", "no lyrics");
+  return hit.lyrics.synced ? t("paroles minutées", "timed lyrics") : t("paroles", "lyrics");
 }
 
 /** `lesson` : la leçon déjà tirée de ce résultat (même vidéo, même page, même chanson). */
 function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson: number | null }) {
-  const glow = useGlow<HTMLDivElement>();
   const open = usePreview((s) => s.open);
   const openImportLink = useApp((s) => s.openImportLink);
   const openLesson = useApp((s) => s.openLesson);
@@ -178,18 +160,15 @@ function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson
     if (hit.count > 0 && hit.platform !== "podcast") facts.push(t(`${formatNumber(hit.count)} vues`, `${formatNumber(hit.count)} views`));
     if (hit.published) facts.push(ago(hit.published));
   }
-  const lyr = hit.kind === "song" ? lyricsBadge(hit) : null;
   return (
     <motion.div
       className={`find-cell hit-cell hit-${hit.kind}`}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 8) * 0.035, type: "spring", stiffness: 260, damping: 28 }}
+      transition={{ delay: Math.min(index, 8) * 0.03, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
     >
       <div
-        className={`find-card glow-surface ${hit.in_lang === false ? "elsewhere" : ""} ${lesson ? "done" : ""}`}
-        ref={glow.ref}
-        onMouseMove={glow.onMouseMove}
+        className={`find-card ${hit.in_lang === false ? "elsewhere" : ""} ${lesson ? "done" : ""}`}
         onMouseEnter={warm}
         onMouseLeave={cool}
       >
@@ -209,10 +188,6 @@ function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson
           </span>
         )}
         <div className="find-body">
-          <div className="find-top">
-            <span className="find-source">{hit.author}</span>
-            {hit.lo > 0 && <span className={`lv-chip lv-${hit.hi}`}>{levelRange(hit)}</span>}
-          </div>
           <h3 className="find-title" dir="auto">
             {title}
           </h3>
@@ -221,14 +196,13 @@ function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson
               {hit.summary}
             </p>
           )}
-          <span className="find-when">
-            {lyr && (
-              <span className={`hit-lyrics ${lyr.on ? "on" : ""}`}>
-                <Icon name={lyr.icon} size={12} /> {lyr.text}
-              </span>
-            )}
-            {facts.filter(Boolean).join(" · ")}
-          </span>
+          <p className="lesson-from num">
+            {hit.author && <span className="from-name">{hit.author}</span>}
+            {facts.filter(Boolean).map((f) => (
+              <span key={f}>{f}</span>
+            ))}
+            {hit.kind === "song" && <span className={hit.lyrics ? "" : "faint"}>{lyricsText(hit)}</span>}
+          </p>
         </div>
       </div>
     </motion.div>
@@ -240,7 +214,7 @@ function Ghosts({ n, square }: { n: number; square?: boolean }) {
   return (
     <>
       {Array.from({ length: n }, (_, i) => (
-        <div key={i} className={`find-ghost hit-ghost ${square ? "square" : ""}`} style={{ animationDelay: `${i * 0.09}s` }} aria-hidden="true">
+        <div key={i} className={`find-ghost hit-ghost ${square ? "square" : ""}`} aria-hidden="true">
           <div className="find-ghost-img" />
           <i />
           <i />
@@ -276,15 +250,15 @@ function PlatformResults({ lang, platform, compact }: { lang: LangCode; platform
       <header className="shelf-head">
         <div>
           <h3>
-            <Icon name={tabIcon(platform)} size={18} /> {platformName(platform)}
+            {platformName(platform)}
           </h3>
           {bucket.loading && !bucket.hits.length && (
-            <p>{platform === "youtube" && installing ? t("Installation des composants vidéo, une seule fois…", "Installing the video components, just once…") : t("Recherche…", "Searching…")}</p>
+            <p>{platform === "youtube" && installing ? t("Installation des composants vidéo, une seule fois", "Installing the video components, just once") : t("Recherche…", "Searching…")}</p>
           )}
           {bucket.error && <p className="hit-error">{bucket.error}</p>}
           {!bucket.error && (period || masked > 0) && !(bucket.loading && !bucket.hits.length) && (
             <p className="hit-note">
-              {[period, masked > 0 ? count(masked, "résultat masqué par vos filtres", "résultats masqués par vos filtres", "result hidden by your filters", "results hidden by your filters") : ""]
+              {[period, masked > 0 ? count(masked, "masqué", "masqués", "hidden", "hidden") : ""]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -292,7 +266,7 @@ function PlatformResults({ lang, platform, compact }: { lang: LangCode; platform
         </div>
         {compact && kept.length > limit && (
           <button className="btn ghost sm" onClick={() => setTab(platform)}>
-            {t("Tout voir", "See all")} <Icon name="right" size={14} />
+            {t("Tout voir", "See all")}
           </button>
         )}
       </header>
@@ -315,7 +289,7 @@ function PlatformResults({ lang, platform, compact }: { lang: LangCode; platform
       </div>
       {!compact && bucket.more && !bucket.loading && (
         <div className="hit-more">
-          <button className="btn outline" onClick={() => more(platform)}>
+          <button className="btn soft" onClick={() => more(platform)}>
             {t("Plus de résultats", "More results")}
           </button>
         </div>
@@ -323,10 +297,10 @@ function PlatformResults({ lang, platform, compact }: { lang: LangCode; platform
       {!compact && !bucket.loading && !kept.length && !bucket.error && (
         <p className="muted hit-none">
           {bucket.hits.length
-            ? t("Vos filtres masquent tous les résultats de cette plateforme.", "Your filters hide every result from this platform.")
+            ? t("Tout est masqué par vos filtres", "Everything is hidden by your filters")
             : activeFilters(filters) > 0 || filters.sort !== "relevance"
-              ? t("Aucun résultat avec ces filtres : essayez une autre période ou une autre durée.", "No results with these filters: try another period or length.")
-              : t("Aucun résultat sur cette plateforme.", "No results on this platform.")}
+              ? t("Aucun résultat avec ces filtres", "No results with these filters")
+              : t("Aucun résultat", "No results")}
         </p>
       )}
     </section>
@@ -342,7 +316,7 @@ function LinkResult({ lang }: { lang: LangCode }) {
   if (link.loading)
     return (
       <div className="hit-link">
-        <Orb size={26} /> <span>{t("Lumen regarde ce qu'il y a derrière ce lien…", "Lumen is looking at what's behind this link…")}</span>
+        <Mark size={24} busy /> <span>{t("Lecture du lien…", "Reading the link…")}</span>
       </div>
     );
   if (link.error || !link.info)
@@ -382,7 +356,7 @@ function LinkResult({ lang }: { lang: LangCode }) {
               <em>{[info.site, m.duration ? formatDuration(m.duration) : ""].filter(Boolean).join(" · ")}</em>
             </span>
             <span className="hit-link-go">
-              {t("Aperçu", "Preview")} <Icon name="play" size={12} />
+              {t("Aperçu", "Preview")}
             </span>
           </button>
         ))
@@ -395,7 +369,7 @@ function LinkResult({ lang }: { lang: LangCode }) {
             <em>{count(article.words, "mot", "mots", "word", "words")}</em>
           </span>
           <span className="hit-link-go">
-            {t("Lire", "Read")} <Icon name="right" size={12} />
+            {t("Lire", "Read")}
           </span>
         </button>
       )}
@@ -515,7 +489,7 @@ export function SearchBar({ lang }: { lang: LangCode }) {
                     <Icon name="clock" size={12} /> {q}
                   </button>
                 ))}
-                <button className="disc-link" onMouseDown={(e) => e.preventDefault()} onClick={() => forgetSearches(lang)}>
+                <button className="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => forgetSearches(lang)}>
                   {t("Effacer", "Clear")}
                 </button>
               </div>
@@ -545,8 +519,8 @@ export function SearchBar({ lang }: { lang: LangCode }) {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(p)}
                 >
-                  {tab === p && <motion.span layoutId="search-tab-pill" className="search-tab-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-                  <Icon name={tabIcon(p)} size={14} /> {platformName(p)}
+                  {tab === p && <motion.span layoutId="search-tab-pill" className="search-tab-pill" transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} />}
+                  {platformName(p)}
                 </button>
               ))}
             </div>
@@ -560,17 +534,15 @@ export function SearchBar({ lang }: { lang: LangCode }) {
 }
 
 /** Les tris proposés, avec leur icône et ce qu'ils font. */
-function sortChoices(scope: SearchTab | "feed"): { value: SortBy; icon: IconName; label: string; hint: string }[] {
+function sortChoices(scope: SearchTab | "feed"): { value: SortBy; label: string }[] {
   return [
     {
       value: "relevance",
-      icon: "sparkle",
       label: scope === "feed" ? t("Pour vous", "For you") : t("Pertinence", "Relevance"),
-      hint: scope === "feed" ? t("Rangé par rayon, à votre niveau", "Sorted by shelf, at your level") : t("Ce qui répond le mieux", "What matches best"),
     },
-    { value: "recent", icon: "clock", label: t("Les plus récents", "Most recent"), hint: t("Publiés ces derniers jours", "Published in the last few days") },
-    { value: "popular", icon: "flame", label: t("Les plus populaires", "Most popular"), hint: t("Les plus vus et les plus écoutés", "The most watched and listened to") },
-    { value: "old", icon: "book", label: t("Les plus anciens", "Oldest"), hint: t("Des contenus d'archives", "Archive content") },
+    { value: "recent", label: t("Les plus récents", "Most recent") },
+    { value: "popular", label: t("Les plus populaires", "Most popular") },
+    { value: "old", label: t("Les plus anciens", "Oldest") },
   ];
 }
 
@@ -578,12 +550,12 @@ function sortChoices(scope: SearchTab | "feed"): { value: SortBy; icon: IconName
 function unsupported(scope: SearchTab | "feed", what: Ability): string {
   if (scope === "feed")
     return what === "popular"
-      ? t("La popularité se lit dans une recherche en ligne : tapez ce qui vous intéresse.", "Popularity comes with an online search: type what interests you.")
-      : t("Seulement pour une recherche en ligne.", "Only for an online search.");
-  if (scope === "music") return t("Les chansons se classent seulement par popularité.", "Songs can only be sorted by popularity.");
-  if (scope === "wiki") return t("Les articles se classent par date de création ou par popularité, sans autre filtre.", "Articles sort by creation date or popularity, with no other filter.");
-  if (scope === "podcast") return t("L'annuaire des podcasts ne dit pas leur popularité.", "The podcast directory doesn't share popularity.");
-  return t("Seulement pour les vidéos YouTube.", "YouTube videos only.");
+      ? t("Pour une recherche en ligne", "For an online search")
+      : t("Pour une recherche en ligne", "For an online search");
+  if (scope === "music") return t("Les chansons se classent seulement par popularité", "Songs can only be sorted by popularity");
+  if (scope === "wiki") return t("Les articles se classent par date ou par popularité", "Articles sort by date or popularity");
+  if (scope === "podcast") return t("L'annuaire des podcasts ne dit pas leur popularité", "The podcast directory doesn't share popularity");
+  return t("Pour les vidéos YouTube", "For YouTube videos");
 }
 
 /** Tri (menu) et bouton « Filtres », à droite des catégories. */
@@ -612,13 +584,11 @@ function FilterTools({ scope, open, onToggle }: { scope: SearchTab | "feed"; ope
             aria-expanded={menu}
             title={off ? offText : undefined}
           >
-            <Icon name={current.icon} size={14} />
             <span className="filter-btn-label">{current.label}</span>
             <Icon name="chevron" size={13} />
           </button>
         }
       >
-        <div className="menu-note">{t("Trier les résultats", "Sort the results")}</div>
         {choices.map((c) => {
           const ok = c.value === "relevance" || tabSupports(scope, c.value);
           return (
@@ -635,18 +605,13 @@ function FilterTools({ scope, open, onToggle }: { scope: SearchTab | "feed"; ope
                 setFilters({ sort: c.value });
               }}
             >
-              <Icon name={c.icon} size={16} />
-              <span className="sort-text">
-                <strong>{c.label}</strong>
-                <em>{ok ? c.hint : unsupported(scope, c.value as Ability)}</em>
-              </span>
+              {c.label}
               {f.sort === c.value && <Icon name="check" size={16} />}
             </button>
           );
         })}
       </Menu>
       <button className={`filter-btn ${open || n ? "on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={onToggle} aria-expanded={open}>
-        <Icon name="layers" size={14} />
         <span className="filter-btn-label">{t("Filtres", "Filters")}</span>
         {n > 0 && <span className="filter-count num">{n}</span>}
       </button>
@@ -697,7 +662,7 @@ function FilterPanel({ scope, lang, open }: { scope: SearchTab | "feed"; lang: L
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 380, damping: 36, opacity: { duration: 0.18 } }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="filter-panel-inner">
             <ChipRow<When>
@@ -741,20 +706,11 @@ function FilterPanel({ scope, lang, open }: { scope: SearchTab | "feed"; lang: L
                 {toggle(f.hideKnown, t("Masquer ma bibliothèque", "Hide my library"), "eye", (hideKnown) => setFilters({ hideKnown }))}
               </div>
             </div>
-            <div className="filter-foot">
-              <span className="muted">
-                {feed
-                  ? t("Sans recherche, les filtres s'appliquent aux trouvailles de Lumen.", "Without a search, the filters apply to Lumen's finds.")
-                  : scope === "all"
-                    ? t("Chaque plateforme applique ce qu'elle sait faire.", "Each platform applies what it can.")
-                    : ""}
-              </span>
-              {changed && (
-                <button className="disc-link" onMouseDown={(e) => e.preventDefault()} onClick={() => setFilters(NO_FILTERS)}>
-                  {t("Tout réinitialiser", "Reset all")}
-                </button>
-              )}
-            </div>
+            {changed && (
+              <button className="text-btn filter-reset" onMouseDown={(e) => e.preventDefault()} onClick={() => setFilters(NO_FILTERS)}>
+                {t("Réinitialiser", "Reset")}
+              </button>
+            )}
           </div>
         </motion.div>
       )}
@@ -771,10 +727,10 @@ export function SearchResults({ lang, local, onBack, renderLocal }: { lang: Lang
   // les trouvailles de Lumen suivent aussi les filtres qu'elles connaissent
   const shownLocal = useMemo(() => filterFinds(local, f), [local, f]);
   return (
-    <motion.div className="search-results" key={`${query}-${tab}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}>
+    <motion.div className="search-results" key={`${query}-${tab}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}>
       <div className="search-head">
-        <button className="btn ghost sm" onClick={onBack}>
-          <Icon name="left" size={15} /> {t("Découvertes du jour", "Today's finds")}
+        <button className="text-btn" onClick={onBack}>
+          <Icon name="left" size={15} /> {t("Découvrir", "Discover")}
         </button>
       </div>
       {link ? (
@@ -784,12 +740,7 @@ export function SearchResults({ lang, local, onBack, renderLocal }: { lang: Lang
           {tab === "all" && shownLocal.length > 0 && (
             <section className="hit-section">
               <header className="shelf-head">
-                <div>
-                  <h3>
-                    <Icon name="sparkle" size={18} /> {t("Dans vos découvertes", "In your finds")}
-                  </h3>
-                  <p>{t("Déjà trouvé par Lumen, rangé par niveau", "Already found by Lumen, sorted by level")}</p>
-                </div>
+                <h3>{t("Dans Découvrir", "In Discover")}</h3>
               </header>
               {renderLocal(shownLocal)}
             </section>

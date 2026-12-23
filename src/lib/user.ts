@@ -7,13 +7,13 @@ import { pickCoverImage } from "./covers";
 import { t } from "./i18n";
 import { useApp } from "./store";
 
-/** Avatar : l'initiale du nom, une lumière générée (aube, halo, aurore, nuit) ou une photo. */
+/** Avatar : l'initiale du nom, une petite affiche (soleil, phare, vagues, lune ; les identifiants sont ceux d'avant) ou une photo. */
 export type AvatarStyle = "initial" | "dawn" | "halo" | "aurora" | "night" | "photo";
 
 export interface AvatarSpec {
   style: AvatarStyle;
   hue: number;
-  /** graine de la lumière générée : « Une autre » en tire une nouvelle */
+  /** graine de l'affiche : « Une autre » en tire une nouvelle */
   seed: number;
 }
 
@@ -44,10 +44,10 @@ export const HUES = [34, 16, 350, 318, 268, 205, 165, 92];
 /** Styles proposés, dans l'ordre du choix. */
 export const avatarStyles = (): { id: AvatarStyle; label: string }[] => [
   { id: "initial", label: t("Initiale", "Initial") },
-  { id: "dawn", label: t("Aube", "Dawn") },
-  { id: "halo", label: "Halo" },
-  { id: "aurora", label: t("Aurore", "Aurora") },
-  { id: "night", label: t("Nuit", "Night") },
+  { id: "dawn", label: t("Soleil", "Sun") },
+  { id: "halo", label: t("Phare", "Lighthouse") },
+  { id: "aurora", label: t("Vagues", "Waves") },
+  { id: "night", label: t("Lune", "Moon") },
 ];
 
 /** Suggestions de centres d'intérêt (miroir de `INTERESTS` dans user.rs). */

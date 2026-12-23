@@ -50,7 +50,8 @@ export function locale(): string {
 }
 
 export function formatNumber(n: number): string {
-  return n.toLocaleString(locale());
+  // l'espace fine insécable du français disparaît dans WebKit avec Geologica : « 1559 »
+  return n.toLocaleString(locale()).replace(/\u202f/g, "\u00a0");
 }
 
 /** Langue proposée au premier lancement : celle du Mac (français ou anglais, sinon anglais). */

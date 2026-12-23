@@ -4,6 +4,7 @@ import { Icon } from "../../components/Icon";
 import { api, errorText, isNoModel } from "../../lib/api";
 import { useOnline } from "../../lib/online";
 import { askAbout } from "../../lib/chat";
+import { openShortcuts } from "../../lib/menu";
 import { t } from "../../lib/i18n";
 import { preparePronunciation, pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
@@ -37,17 +38,27 @@ const SENSE_MAX_WORDS = 5;
  *  « học sinh ») ; en japonais, découpé caractère par caractère, un mot entier. */
 const dictLookable = (lang: LangCode, sel: Selection) => !sel.isPhrase || sel.words <= (lang === "ja" ? 10 : lang === "zh" ? 6 : 4);
 
-const statusOpts = (): { s: Status; label: string; sw: string }[] => [
-  { s: 1, label: "1", sw: "var(--w-l1)" },
-  { s: 2, label: "2", sw: "var(--w-l2)" },
-  { s: 3, label: "3", sw: "var(--w-l3)" },
-  { s: 4, label: t("Connu", "Known"), sw: "var(--ok)" },
+const statusOpts = (): { s: Status; label: string; title: string }[] => [
+  { s: 1, label: "1", title: t("À l'étude, niveau 1", "Learning, level 1") },
+  { s: 2, label: "2", title: t("À l'étude, niveau 2", "Learning, level 2") },
+  { s: 3, label: "3", title: t("À l'étude, niveau 3", "Learning, level 3") },
+  { s: 4, label: t("Connu", "Known"), title: t("Connu (K)", "Known (K)") },
 ];
+
+/** Les mots de la page affichée : combien de chaque sorte, et ceux à l'étude. */
+export interface PageWords {
+  fresh: number;
+  learning: number;
+  known: number;
+  list: { i: number; word: string; translation: string; status: number }[];
+}
 
 interface Props {
   lang: LangCode;
   sel: Selection | null;
   term: Term | undefined;
+  words: PageWords;
+  onSelectWord(i: number): void;
   onStatus(key: string, status: number): void;
   onTranslation(key: string, translation: string, note: string, sentence: string): void;
   /** ouvre l'expression enregistrée [a, b] */
@@ -57,7 +68,7 @@ interface Props {
   onClose(): void;
 }
 
-export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPhrase, onAsk, onClose }: Props) {
+export function WordPanel({ lang, sel, term, words, onSelectWord, onStatus, onTranslation, onSelectPhrase, onAsk, onClose }: Props) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const openGuide = useApp((s) => s.openGuide);
@@ -201,104 +212,65 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
 
   if (!sel) {
     return (
-      <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
+      <div className="wp-pane" aria-label={t("Mots de la page", "Words on this page")}>
         <div className="wp-scroll">
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6 }}>
-            <h2 className="display" style={{ fontSize: 28 }}>
-              {t("Touchez un mot", "Tap a word")}
-            </h2>
-            <p className="muted" style={{ lineHeight: 1.55 }}>
-              {t(
-                "Sa traduction dans cette phrase précise s'affiche ici, calculée sur votre Mac. Glissez sur plusieurs mots pour traduire tout un passage ou créer une expression.",
-                "Its translation in this exact sentence appears here, computed on your Mac. Drag across several words to translate a whole passage or create a phrase.",
-              )}
-            </p>
-          </motion.div>
+          {/* le décompte sert aussi de légende aux couleurs du texte */}
+          <ul className="pw-counts">
+            <li>
+              <span className="pw-swatch s0" />
+              <strong className="num">{words.fresh}</strong>
+              <span>{t(words.fresh > 1 ? "nouveaux" : "nouveau", "new")}</span>
+            </li>
+            <li>
+              <span className="pw-swatch s2" />
+              <strong className="num">{words.learning}</strong>
+              <span>{t("à l'étude", "learning")}</span>
+            </li>
+            <li>
+              <span className="pw-swatch" />
+              <strong className="num">{words.known}</strong>
+              <span>{t(words.known > 1 ? "connus" : "connu", "known")}</span>
+            </li>
+          </ul>
+          {words.list.length > 0 ? (
+            <div className="pw-list">
+              {words.list.map((w) => (
+                <button key={w.i} className="pw-row" onClick={() => onSelectWord(w.i)}>
+                  <span className={`pane-glyph s${w.status}`} />
+                  <strong lang={lang}>{w.word}</strong>
+                  <span>{w.translation}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">{t("Touchez un mot pour le traduire, glissez pour un passage", "Tap a word to translate it, drag for a passage")}</p>
+          )}
           {/* première visite : le petit guide se propose, une seule fois */}
           <AnimatePresence>
             {!guideSeen && (
-              <motion.div
-                className="guide-invite"
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 300, damping: 26, delay: 0.5 }}
-              >
-                <div className="update-head">
-                  <span className="update-dot" />
-                  <strong>{t("Nouveau dans Lumen ?", "New to Lumen?")}</strong>
-                </div>
-                <button className="icon-btn close" onClick={() => void setSetting("guide_seen", "1")} aria-label={t("Plus tard", "Later")}>
-                  <Icon name="close" size={12} />
-                </button>
-                <p>{t("Le principe, la lanterne et les modèles d'IA en quatre images, le temps d'un café.", "The idea, the lantern and the AI models in four pictures, over a coffee.")}</p>
-                <button className="btn sm primary glow" onClick={() => openGuide()}>
-                  <Icon name="bulb" size={14} /> {t("Ouvrir le petit guide", "Open the short guide")}
-                </button>
+              <motion.div className="guide-invite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1], delay: 0.5 }}>
+                <strong>{t("Lumen en quatre images", "Lumen in four pictures")}</strong>
+                <span className="guide-invite-go">
+                  <button className="btn sm primary" onClick={() => openGuide()}>
+                    {t("Voir", "Show me")}
+                  </button>
+                  <button className="btn sm ghost" onClick={() => void setSetting("guide_seen", "1")}>
+                    {t("Plus tard", "Later")}
+                  </button>
+                </span>
               </motion.div>
             )}
           </AnimatePresence>
-          <div className="wp-block" style={{ marginTop: "auto" }}>
-            <span className="eyebrow">{t("Légende", "Legend")}</span>
-            <div className="wp-legend">
-              <div>
-                <span className="sw" style={{ background: "var(--w-new)" }} />
-                {t("Nouveau", "New")}
-              </div>
-              <div>
-                <span className="sw" style={{ background: "linear-gradient(90deg, var(--w-l1), var(--w-l3))" }} />
-                {t("En apprentissage (1 à 3)", "Learning (1 to 3)")}
-              </div>
-              <div>
-                <span className="sw" style={{ boxShadow: "inset 0 0 0 1px var(--border-strong)" }} />
-                {t("Connu", "Known")}
-              </div>
-            </div>
-          </div>
-          <div className="wp-block">
-            <span className="eyebrow">{t("Raccourcis", "Shortcuts")}</span>
-            <div className="shortcuts">
-              <span>
-                <span className="kbd">←</span>
-                <span className="kbd">→</span>
-              </span>
-              <span>{t("Mot précédent, suivant", "Previous, next word")}</span>
-              <span>
-                <span className="kbd">{t("Maj", "Shift")}</span>
-                <span className="kbd">←</span>
-                <span className="kbd">→</span>
-              </span>
-              <span>{t("Étendre la sélection", "Extend the selection")}</span>
-              <span>
-                <span className="kbd">1</span>
-                <span className="kbd">2</span>
-                <span className="kbd">3</span>
-                <span className="kbd">K</span>
-              </span>
-              <span>{t("Statut du mot (K : connu)", "Word status (K: known)")}</span>
-              <span>
-                <span className="kbd">X</span>
-              </span>
-              <span>{t("Ignorer (nom propre…)", "Ignore (proper name…)")}</span>
-              <span>
-                <span className="kbd">{t("Espace", "Space")}</span>
-              </span>
-              <span>{t("Lecture, pause", "Play, pause")}</span>
-              <span>
-                <span className="kbd">↵</span>
-              </span>
-              <span>{t("Terminer la page", "Finish the page")}</span>
-              <span>
-                <span className="kbd">C</span>
-              </span>
-              <span>{t("Discuter de la leçon", "Chat about the lesson")}</span>
-            </div>
-          </div>
-          {guideSeen && (
-            <button className="guide-link" onClick={() => openGuide()}>
-              <Icon name="bulb" size={14} /> {t("Comment marche Lumen ?", "How does Lumen work?")}
+          <div className="pw-foot">
+            <button className="text-btn" onClick={openShortcuts}>
+              {t("Raccourcis", "Shortcuts")}
             </button>
-          )}
+            {guideSeen && (
+              <button className="text-btn" onClick={() => openGuide()}>
+                {t("Petit guide", "Short guide")}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -313,15 +285,6 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
   const spans = (lang === "ja" || lang === "vi" || lang === "zh") && !!entries[0] && entries[0].word.toLowerCase() !== sel.surface.toLowerCase();
   const firstIpa = spans ? undefined : entries.find((e) => e.ipa)?.ipa;
   const firstPos = spans ? undefined : entries[0]?.pos;
-  const statusLabel =
-    status === 0
-      ? t("Nouveau", "New")
-      : status === 4
-        ? t("Connu", "Known")
-        : status === 5
-          ? t("Ignoré", "Ignored")
-          : t(`En apprentissage · niveau ${status}`, `Learning · level ${status}`);
-
   return (
     <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
       <AnimatePresence mode="wait">
@@ -331,7 +294,7 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         >
           <div>
             <div className="wp-word">
@@ -348,7 +311,7 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
               </div>
             </div>
             <div className="wp-sub">
-              {sel.isPhrase && <span className="chip">{term ? t("Expression", "Phrase") : t(`${sel.words} mots sélectionnés`, `${sel.words} words selected`)}</span>}
+              {sel.isPhrase && <span>{term ? t("Expression", "Phrase") : t(`${sel.words} mots`, `${sel.words} words`)}</span>}
               {firstIpa && <span className="ipa">{lang === "ja" || lang === "zh" ? firstIpa : `/${firstIpa}/`}</span>}
               {firstPos && <span>{firstPos}</span>}
               {lemma && (
@@ -362,24 +325,23 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
 
           {sel.phrase && (
             <button className="wp-expr" onClick={() => onSelectPhrase(sel.phrase!.a, sel.phrase!.b)} title={t("Ouvrir l'expression", "Open the phrase")}>
-              <span className="eyebrow">{t("Fait partie de l'expression", "Part of the phrase")}</span>
+              <span className="label">{t("Dans l'expression", "In the phrase")}</span>
               <strong>{sel.phrase.surface}</strong>
               {sel.phrase.translation && <span className="wp-expr-tr">{sel.phrase.translation}</span>}
             </button>
           )}
 
           <div className="wp-block wp-sense">
-            <span className="eyebrow">{sel.words > SENSE_MAX_WORDS ? t("Traduction", "Translation") : t("Dans cette phrase", "In this sentence")}</span>
             {aiState === "nomodel" ? (
               <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
                 {llmDownloading
                   ? t(
-                      "Le modèle de traduction se télécharge. La traduction en contexte apparaîtra ici dès qu'il sera prêt.",
-                      "The translation model is downloading. The translation in context will appear here as soon as it's ready.",
+                      "Le modèle de traduction se télécharge",
+                      "The translation model is downloading",
                     )
                   : t(
-                      "La traduction en contexte demande une IA : un modèle sur ce Mac, ou une IA en ligne avec votre clé.",
-                      "Translation in context needs an AI: a model on this Mac, or an online AI with your key.",
+                      "Pour le sens dans cette phrase, il faut un modèle de traduction",
+                      "The meaning in this sentence needs a translation model",
                     )}
                 {!llmDownloading && (
                   <button className="btn sm soft" onClick={() => openSettings("ai")}>
@@ -398,68 +360,60 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
               </div>
             ) : aiState === "loading" ? (
               <>
-                <div className="skeleton" style={{ height: 28, width: "60%" }} />
+                <div className="skeleton" style={{ height: 30, width: "56%" }} />
                 {slow && (
-                  <span className="muted" style={{ fontSize: 12.5 }}>
+                  <span className="muted" style={{ fontSize: 13 }}>
                     {online.words
-                      ? t(`${online.provider.name} réfléchit… La réponse arrive d'Internet.`, `${online.provider.name} is thinking… The answer is coming over the Internet.`)
-                      : t("L'IA locale s'éveille… La toute première fois, cela prend quelques secondes.", "The local AI is waking up… The very first time, it takes a few seconds.")}
+                      ? t(`${online.provider.name} répond…`, `${online.provider.name} is answering…`)
+                      : t("Le modèle se charge, quelques secondes", "The model is loading, a few seconds")}
                   </span>
                 )}
               </>
             ) : (
-              <div className={`wp-ai ${aiState === "stream" ? "stream" : ""} ${sel.words > SENSE_MAX_WORDS ? "passage" : ""}`}>{ai || "—"}</div>
+              <div className={`wp-ai ${aiState === "stream" ? "stream" : ""} ${sel.words > SENSE_MAX_WORDS ? "passage" : ""}`}>{ai || "…"}</div>
             )}
             {aiNote && aiState === "done" && <div className="wp-note">{aiNote}</div>}
-            {aiState !== "nomodel" && (
-              <button
-                className="wp-ask"
-                onClick={() => {
-                  // la traduction déjà trouvée guide l'explication (le petit modèle invente moins)
-                  const sense = aiState === "done" && ai && sel.words <= SENSE_MAX_WORDS ? ai : "";
-                  onAsk(askAbout(sel.surface, sel.sentence, sel.words > SENSE_MAX_WORDS, sense));
-                }}
-                title={t("Le chat explique le sens, la grammaire et donne des exemples", "The chat explains the meaning and the grammar, and gives examples")}
-              >
-                <Icon name="chat" size={15} />
-                <span>{sel.words > SENSE_MAX_WORDS ? t("Expliquer ce passage", "Explain this passage") : t("Demander au chat", "Ask the chat")}</span>
-                <Icon name="forward" size={13} className="wp-ask-go" />
-              </button>
-            )}
           </div>
 
-          {sel.isPhrase &&
-            !term &&
-            (sel.words <= EXPR_MAX_WORDS ? (
-              <div className="wp-block">
-                <button className="btn primary glow" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, mine.trim() || (aiState === "done" ? ai : ""), aiNote, sel.sentence)}>
-                  <Icon name="layers" size={15} /> {t("Créer l'expression", "Create the phrase")}
-                </button>
-                <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-                  {t("Elle sera repérée dans toutes vos leçons, avec son niveau d'apprentissage.", "It will be spotted in all your lessons, with its learning level.")}
-                </span>
+          {(!sel.isPhrase || term) && (
+            <div className="wp-status" data-tour="status">
+              <div className="status-bar" role="radiogroup" aria-label={t("Niveau du mot", "Word level")}>
+                {statusOpts().map((o) => (
+                  <button key={o.s} role="radio" aria-checked={status === o.s} aria-label={o.title} title={o.title} className={status === o.s ? "on" : ""} onClick={() => onStatus(sel.key, o.s)}>
+                    {status === o.s && <motion.span layoutId="st-pill" className="st-pill" transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} />}
+                    <span className={`pane-glyph s${o.s}`} />
+                    {o.label}
+                  </button>
+                ))}
               </div>
-            ) : (
-              <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-                {t(
-                  `Au-delà de ${EXPR_MAX_WORDS} mots, la sélection est traduite sans devenir une expression.`,
-                  `Beyond ${EXPR_MAX_WORDS} words, the selection is translated without becoming a phrase.`,
+              <div className="wp-more">
+                <button className={`text-btn ${status === 5 ? "on" : ""}`} onClick={() => onStatus(sel.key, status === 5 ? 0 : 5)} title={t("Nom propre, mot d'une autre langue… (X)", "Proper name, foreign word… (X)")}>
+                  {status === 5 ? t("Ne plus ignorer", "Stop ignoring") : t("Ignorer", "Ignore")}
+                </button>
+                {status !== 0 && status !== 5 && (
+                  <button className="text-btn" onClick={() => onStatus(sel.key, 0)}>
+                    {t("Remettre à nouveau", "Make new again")}
+                  </button>
                 )}
-              </span>
-            ))}
+              </div>
+            </div>
+          )}
+
+          {sel.isPhrase && !term && sel.words <= EXPR_MAX_WORDS && (
+            <button className="btn primary" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, mine.trim() || (aiState === "done" ? ai : ""), aiNote, sel.sentence)}>
+              {t("Créer l'expression", "Create the phrase")}
+            </button>
+          )}
 
           {dict?.pending && (
-            <div className="wp-block">
-              <span className="eyebrow">{t("Dictionnaire", "Dictionary")}</span>
-              <span className="muted shimmer" style={{ fontSize: 12.5 }}>
-                {t("Téléchargement du dictionnaire…", "Downloading the dictionary… it will be ready in a moment.")}
-              </span>
-            </div>
+            <span className="muted" style={{ fontSize: 13 }}>
+              {t("Le dictionnaire se télécharge…", "The dictionary is downloading…")}
+            </span>
           )}
 
           {entries.length > 0 && (
             <div className="wp-block">
-              <span className="eyebrow">{t("Dictionnaire", "Dictionary")}</span>
+              <span className="label">{t("Dictionnaire", "Dictionary")}</span>
               <div className="wp-gloss">
                 {entries.slice(0, 2).map((e, i) => (
                   <div key={i}>
@@ -484,16 +438,14 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
           )}
 
           {(!sel.isPhrase || term) && (
-            <>
             <div className="wp-block">
-              <label className="eyebrow" htmlFor="wp-mine">
+              <label className="label" htmlFor="wp-mine">
                 {t("Ma traduction", "My translation")}
               </label>
               <input
                 id="wp-mine"
                 className="input"
                 value={mine}
-                placeholder={t("Ajoutez votre propre sens", "Add your own meaning")}
                 onChange={(e) => setMine(e.target.value)}
                 onBlur={saveMine}
                 onKeyDown={(e) => {
@@ -502,46 +454,30 @@ export function WordPanel({ lang, sel, term, onStatus, onTranslation, onSelectPh
                 }}
               />
             </div>
+          )}
 
-            <div className="wp-block" data-tour="status">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <span className="eyebrow">{t("Statut", "Status")}</span>
-                <span className="muted" style={{ fontSize: 12 }}>
-                  {statusLabel}
-                </span>
-              </div>
-              <div className="status-bar" role="radiogroup" aria-label={t("Statut du mot", "Word status")}>
-                {statusOpts().map((o) => (
-                  <button key={o.s} role="radio" aria-checked={status === o.s} className={status === o.s ? "on" : ""} onClick={() => onStatus(sel.key, o.s)}>
-                    {status === o.s && <motion.span layoutId="st-pill" className="st-pill" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
-                    <span className="sw" style={{ background: o.sw }} />
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: "flex", gap: 6 }}>
-                <button className="btn sm ghost" onClick={() => onStatus(sel.key, 5)}>
-                  <Icon name="ban" size={14} /> {t("Ignorer", "Ignore")}
-                </button>
-                {status !== 0 && (
-                  <button className="btn sm ghost" onClick={() => onStatus(sel.key, 0)}>
-                    {t("Redevenir nouveau", "Make new again")}
-                  </button>
-                )}
-              </div>
-            </div>
-            </>
+          {aiState !== "nomodel" && (
+            <button
+              className="wp-ask"
+              onClick={() => {
+                // la traduction déjà trouvée guide l'explication (le petit modèle invente moins)
+                const sense = aiState === "done" && ai && sel.words <= SENSE_MAX_WORDS ? ai : "";
+                onAsk(askAbout(sel.surface, sel.sentence, sel.words > SENSE_MAX_WORDS, sense));
+              }}
+            >
+              <Icon name="chat" size={16} />
+              {sel.words > SENSE_MAX_WORDS ? t("Expliquer ce passage", "Explain this passage") : sel.isPhrase ? t("Expliquer", "Explain") : t("Expliquer ce mot", "Explain this word")}
+            </button>
           )}
         </motion.div>
       </AnimatePresence>
-      <div className="wp-foot">
-        <span className={`dot ${online.words ? "online" : "ok"}`} />
-        {aiState === "nomodel"
-          ? t("Dictionnaire hors ligne", "Offline dictionary")
-          : online.words
-            ? t(`Traduit en ligne par ${online.provider.name} · la phrase lui est envoyée`, `Translated online by ${online.provider.name} · the sentence is sent to it`)
-            : t("Traduit sur votre Mac · aucune donnée envoyée", "Translated on your Mac · no data sent")}
-      </div>
+      {/* en ligne : ce qui part, et chez qui */}
+      {online.words && aiState !== "nomodel" && (
+        <div className="wp-foot" title={t("La phrase est envoyée à ce service", "The sentence is sent to this service")}>
+          <span className="dot online" />
+          {t(`En ligne avec ${online.provider.name}`, `Online with ${online.provider.name}`)}
+        </div>
+      )}
     </div>
   );
 }

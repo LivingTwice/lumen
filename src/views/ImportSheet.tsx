@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/Icon";
-import { Sheet } from "../components/ui";
+import { Mark, Sheet } from "../components/ui";
 import { api, errorText, isTauri } from "../lib/api";
 import { prepareCover, youtubeId } from "../lib/covers";
 import { pickFiles } from "../lib/dialogs";
@@ -23,7 +23,7 @@ import {
 } from "../lib/importers";
 import { count, formatNumber, locale, pick, t } from "../lib/i18n";
 import { inLang } from "../lib/langs";
-import { formatBytes, formatDuration, useApp, type ImportTab } from "../lib/store";
+import { formatBytes, formatDuration, useApp, type ImportTab, useLang } from "../lib/store";
 import type { BookChapter, CreatedBook, DiscoverItem, ImportEvent, LinkInfo, LinkMedia, NewLesson } from "../lib/types";
 import { PodcastTab, usePodcastForm } from "./import/PodcastTab";
 
@@ -34,7 +34,7 @@ const tabs = (): { id: Tab; label: string; hint: string; icon: IconName }[] => [
   { id: "link", label: t("Lien", "Link"), hint: t("Web, vidéo, podcast", "Web, video, podcast"), icon: "link" },
   { id: "file", label: t("Fichier", "File"), hint: "EPUB, PDF, SRT…", icon: "file" },
   { id: "media", label: t("Audio, vidéo", "Audio, video"), hint: "Transcription", icon: "wave" },
-  { id: "podcast", label: "Podcast", hint: t("Écrit pour vous", "Made for you"), icon: "podcast" },
+  { id: "podcast", label: "Podcast", hint: t("Sur mesure", "Made to order"), icon: "podcast" },
 ];
 
 interface Pending {
@@ -152,7 +152,7 @@ export function ImportSheet() {
   const linkToOpen = useApp((s) => s.importUrl);
   const tabToOpen = useApp((s) => s.importTab);
   const close = useApp((s) => s.closeImport);
-  const lang = useApp((s) => s.lang)();
+  const lang = useLang();
   const info = useApp((s) => s.info);
   const models = useApp((s) => s.models);
   const downloads = useApp((s) => s.downloads);
@@ -336,7 +336,7 @@ export function ImportSheet() {
         }
       }
       if (!info.media.length || hint?.kind === "text") {
-        if (!article) throw info.note || t("Lumen n'a trouvé ni texte ni son à importer à cette adresse.", "Lumen found no text or sound to import at this address.");
+        if (!article) throw info.note || t("Ni texte ni son à cette adresse", "No text or sound at this address");
         // le titre donné par la source est plus sûr que celui que Readability devine (« … – ANSA.it »)
         setPreview({
           title: hint ? cleanTitle(hint.title) : article.title || info.title,
@@ -476,12 +476,12 @@ export function ImportSheet() {
   const AsrMissing = () => {
     const d = asrModel ? downloads[asrModel.id] : undefined;
     return (
-      <div className="file-item" style={{ background: "var(--light-veil)", alignItems: "flex-start" }}>
+      <div className="file-item" style={{ alignItems: "flex-start" }}>
         <Icon name="cpu" size={18} />
         <div className="grow" style={{ whiteSpace: "normal" }}>
-          <strong>{t("Un modèle de transcription est nécessaire", "A transcription model is needed")}</strong>
+          <strong>{t("Il faut un modèle de transcription", "A transcription model is needed")}</strong>
           <div className="import-hint">
-            {asrModel ? t(`${asrModel.name}, ${formatBytes(asrModel.size)}, téléchargé une seule fois.`, `${asrModel.name}, ${formatBytes(asrModel.size)}, downloaded only once.`) : ""}
+            {asrModel ? t(`${asrModel.name}, ${formatBytes(asrModel.size)}`, `${asrModel.name}, ${formatBytes(asrModel.size)}`) : ""}
           </div>
           {d && (
             <div className="bar live" style={{ marginTop: 8 }}>
@@ -490,7 +490,7 @@ export function ImportSheet() {
           )}
         </div>
         {asrModel && !d && (
-          <button className="btn sm accent" onClick={() => download(asrModel.id)}>
+          <button className="btn sm primary" onClick={() => download(asrModel.id)}>
             {t("Télécharger", "Download")}
           </button>
         )}
@@ -571,10 +571,10 @@ export function ImportSheet() {
           onClick={() => {
             podcast.create();
             close();
-            toast(t("Gemini écrit votre podcast. Il vous attendra dans la bibliothèque.", "Gemini is writing your podcast. It will be waiting in your library."), "light");
+            toast(t("Podcast en préparation", "Podcast in the making"), "light");
           }}
         >
-          <Icon name="sparkle" size={15} /> {t("Créer le podcast", "Create the podcast")}
+          {t("Créer le podcast", "Create the podcast")}
         </button>
       );
     if (tab === "media")
@@ -617,9 +617,7 @@ export function ImportSheet() {
       <AnimatePresence mode="wait">
         {busy ? (
           <motion.div key="busy" className="working" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="beam">
-              <span className="orb" style={{ width: 46, height: 46, ["--s" as string]: "46px" }} />
-            </div>
+            <Mark size={40} busy />
             <h3>{busy}…</h3>
             {progress !== null && (
               <>
@@ -629,7 +627,6 @@ export function ImportSheet() {
                 <span className="muted num">{t(`${Math.round(progress)} %`, `${Math.round(progress)}%`)}</span>
               </>
             )}
-            <span className="import-hint">{t("Tout se passe sur votre Mac. Rien n'est envoyé en ligne.", "Everything happens on your Mac. Nothing is sent online.")}</span>
           </motion.div>
         ) : (
           <motion.div key={tab + (preview ? "p" : "") + (book ? "b" : "") + (found ? "f" : "")} className="import-pane" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -651,7 +648,7 @@ export function ImportSheet() {
                     {count(wordCount(preview.text), "mot", "mots", "word", "words")}
                     {splitLong(preview.text).length > 1
                       ? tab === "file"
-                        ? t(` · un livre de ${splitLong(preview.text).length} parties, une seule carte dans la bibliothèque`, ` · a book in ${splitLong(preview.text).length} parts, a single card in the library`)
+                        ? t(` · un livre de ${splitLong(preview.text).length} parties`, ` · a book in ${splitLong(preview.text).length} parts`)
                         : t(` · découpé en ${splitLong(preview.text).length} leçons`, ` · split into ${splitLong(preview.text).length} lessons`)
                       : ""}
                   </span>
@@ -676,23 +673,23 @@ export function ImportSheet() {
                     className="textarea"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder={t("Collez ici un article, un chapitre, des paroles…", "Paste an article, a chapter, song lyrics… here")}
+                    placeholder={t("Un article, un chapitre, des paroles…", "An article, a chapter, song lyrics…")}
                     autoFocus
                   />
                 </div>
                 {LONE_LINK.test(text.trim()) ? (
                   <div className="file-item link-pasted">
                     <Icon name="link" size={16} />
-                    <span className="grow">{t("Vous avez collé un lien.", "You pasted a link.")}</span>
+                    <span className="grow">{t("C'est un lien", "That's a link")}</span>
                     <button
-                      className="btn sm accent"
+                      className="btn sm primary"
                       onClick={() => {
                         setUrl(text.trim());
                         setText("");
                         setTab("link");
                       }}
                     >
-                      {t("L'ouvrir comme lien", "Open it as a link")}
+                      {t("Ouvrir le lien", "Open the link")}
                     </button>
                   </div>
                 ) : (
@@ -715,26 +712,9 @@ export function ImportSheet() {
                     autoFocus
                   />
                 </div>
-                <div className="link-sources" aria-hidden="true">
-                  {(
-                    [
-                      ["globe", t("Articles et blogs", "Articles and blogs")],
-                      ["youtube", t("YouTube et mille sites vidéo", "YouTube and a thousand video sites")],
-                      ["podcast", t("Podcasts et radios", "Podcasts and radio shows")],
-                      ["music", "Spotify"],
-                    ] as [IconName, string][]
-                  ).map(([icon, label]) => (
-                    <span key={icon} className="link-source">
-                      <Icon name={icon} size={14} /> {label}
-                    </span>
-                  ))}
-                </div>
                 <span className="import-hint">
-                  {t(
-                    "Collez n'importe quel lien : Lumen trouve l'article, la vidéo ou les épisodes qui s'y cachent, et vous choisissez quoi importer. Le son est transcrit mot à mot sur votre Mac.",
-                    "Paste any link: Lumen finds the article, video or episodes behind it, and you choose what to import. The sound is transcribed word by word on your Mac.",
-                  )}
-                  {info && !info.ytdlp ? t(" Pour les vidéos, Lumen installe la première fois ses composants (environ 40 Mo).", " For videos, Lumen installs its components the first time (about 40 MB).") : ""}
+                  {t("Article, vidéo YouTube, podcast, Spotify, fichier audio…", "Article, YouTube video, podcast, Spotify, audio file…")}
+                  {info && !info.ytdlp ? t(" La première vidéo installe un composant de 40 Mo.", " The first video installs a 40 MB component.") : ""}
                 </span>
               </>
             )}
@@ -745,8 +725,8 @@ export function ImportSheet() {
               <button className="file-drop" onClick={chooseDocs} disabled={!isTauri}>
                 <Icon name="file" size={28} />
                 <strong style={{ color: "var(--text)" }}>{t("Choisir des fichiers", "Choose files")}</strong>
-                <span>{t("EPUB (un livre, un chapitre par leçon), PDF, TXT, Markdown, sous-titres SRT ou VTT, pages HTML", "EPUB (a book, one chapter per lesson), PDF, TXT, Markdown, SRT or VTT subtitles, HTML pages")}</span>
-                <span className="import-hint">{t("Vous pouvez aussi les déposer n'importe où dans la fenêtre.", "You can also drop them anywhere in the window.")}</span>
+                <span>{t("EPUB, PDF, TXT, Markdown, SRT, VTT, HTML", "EPUB, PDF, TXT, Markdown, SRT, VTT, HTML")}</span>
+                <span className="import-hint">{t("Ou déposez-les dans la fenêtre", "Or drop them in the window")}</span>
               </button>
             )}
 
@@ -758,15 +738,14 @@ export function ImportSheet() {
                     <label htmlFor="book-title">{t("Livre", "Book")}</label>
                     <input id="book-title" className="input" value={book.title} onChange={(e) => setBook({ ...book, title: e.target.value })} />
                     <span className="import-hint num">
-                      {count(book.chapters.length, "chapitre", "chapitres", "chapter", "chapters")} ·{" "}
+                      {count(book.chapters.length, "chapitre", "chapitres", "chapter", "chapters")},{" "}
                       {count(
                         book.chapters.filter((c) => c.on).reduce((n, c) => n + c.words, 0),
                         "mot",
                         "mots",
                         "word",
                         "words",
-                      )}{" "}
-                      · {t("une seule carte dans la bibliothèque, et une playlist pour lire dans l'ordre", "a single card in the library, and a playlist to read in order")}
+                      )}
                     </span>
                   </div>
                 </div>
@@ -795,7 +774,7 @@ export function ImportSheet() {
                 <button className="file-drop" onClick={chooseMedia} disabled={!isTauri}>
                   <Icon name="wave" size={28} />
                   <strong style={{ color: "var(--text)" }}>{t("Choisir des fichiers audio ou vidéo", "Choose audio or video files")}</strong>
-                  <span>{t("MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV… Transcription mot à mot, synchronisée avec le son.", "MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV… Word-by-word transcript, in sync with the sound.")}</span>
+                  <span>{t("MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV", "MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV")}</span>
                 </button>
                 {mediaFiles.length > 0 && (
                   <div className="file-list">
@@ -913,7 +892,7 @@ function MediaList({ media, picked, onPick }: { media: LinkMedia[]; picked: numb
             </label>
           );
         })}
-        {order.length === 0 && <p className="muted link-list-empty">{t("Aucun titre ne correspond.", "No title matches.")}</p>}
+        {order.length === 0 && <p className="muted link-list-empty">{t("Aucun résultat", "No results")}</p>}
         {rest > 0 && (
           <button className="btn ghost sm link-list-more" onClick={() => setShown(shown + LIST_BATCH)}>
             {t(`Afficher ${Math.min(rest, LIST_BATCH)} de plus`, `Show ${Math.min(rest, LIST_BATCH)} more`)}
@@ -946,12 +925,9 @@ function LinkFound({ found, onChange, asrMissing }: { found: Found; onChange(f: 
     if (!info.list)
       options.push({
         id: "both",
-        icon: "sparkle",
+        icon: "text",
         label: video ? t("La vidéo, avec le texte de la page", "The video, with the page's text") : t("Le son, avec le texte de la page", "The sound, with the page's text"),
-        hint: t(
-          "Le texte de la page devient la leçon et la lanterne suit la voix. S'il ne correspond pas à ce qu'on entend, Lumen transcrit le son.",
-          "The page's text becomes the lesson and the lantern follows the voice. If it doesn't match what is said, Lumen transcribes the sound.",
-        ),
+        hint: t("Transcrit si le texte ne correspond pas au son", "Transcribed if the text doesn't match the sound"),
       });
     options.push({
       id: "media",
@@ -961,7 +937,7 @@ function LinkFound({ found, onChange, asrMissing }: { found: Found; onChange(f: 
         : video
           ? t("La vidéo, transcrite", "The video, transcribed")
           : t("Le son, transcrit", "The sound, transcribed"),
-      hint: t("Transcription mot à mot sur votre Mac, synchronisée avec le son.", "Word-by-word transcript on your Mac, in sync with the sound."),
+      hint: t("Transcription mot à mot", "Word-by-word transcript"),
     });
     options.push({
       id: "article",
@@ -988,13 +964,12 @@ function LinkFound({ found, onChange, asrMissing }: { found: Found; onChange(f: 
 
       {info.via && (
         <p className="link-note">
-          <Icon name="sparkle" size={15} />
           <span>
             {info.via === "rss"
               ? info.list
-                ? t("Spotify protège ses fichiers : Lumen a retrouvé ce podcast dans son flux public.", "Spotify protects its files: Lumen found this podcast in its public feed.")
-                : t("Spotify protège ses fichiers : Lumen a retrouvé cet épisode dans le flux public du podcast.", "Spotify protects its files: Lumen found this episode in the podcast's public feed.")
-              : t("Spotify protège ses fichiers : Lumen prend le son du même morceau sur YouTube.", "Spotify protects its files: Lumen takes the sound of the same song from YouTube.")}
+                ? t("Retrouvé dans le flux public du podcast", "Found in the podcast's public feed")
+                : t("Retrouvé dans le flux public du podcast", "Found in the podcast's public feed")
+              : t("Son du même morceau sur YouTube", "Sound of the same song on YouTube")}
           </span>
         </p>
       )}

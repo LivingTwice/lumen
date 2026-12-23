@@ -132,6 +132,8 @@ export const SIZE_MAX = 40;
 
 /** Réglages de l'affichage et leurs valeurs d'origine (« Rétablir », DEFAULTS du store). */
 export const LOOK_DEFAULTS: Record<string, string> = {
+  // lampe de lecture : seul le paragraphe lu reste éclairé
+  read_lamp: "0",
   // "pages" : pages qui tiennent dans l'écran, sans défilement ; "scroll" : une longue page à faire défiler
   reader_layout: "pages",
   read_font: "literata",

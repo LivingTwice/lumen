@@ -28,7 +28,7 @@ export function AsideTabs({ value, onChange }: { value: AsideTab; onChange(v: As
           onClick={() => onChange(tab.v)}
           data-tour={tab.v === "chat" ? "chat-tab" : undefined}
         >
-          {value === tab.v && <motion.span layoutId="aside-tab" className="aside-tab-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+          {value === tab.v && <motion.span layoutId="aside-tab" className="aside-tab-pill" transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} />}
           <Icon name={tab.v === "word" ? "text" : "chat"} size={14} />
           {tab.label}
           {tab.v === "chat" && busy && value !== "chat" && <span className="tab-live" />}

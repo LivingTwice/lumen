@@ -7,8 +7,7 @@ import { api } from "../lib/api";
 import { useChat, type LessonRef } from "../lib/chat";
 import { confirmAsk } from "../lib/dialogs";
 import { locale, t } from "../lib/i18n";
-import { langInfo } from "../lib/langs";
-import { useApp } from "../lib/store";
+import { useApp, useLang } from "../lib/store";
 import type { ChatSummary } from "../lib/types";
 import { ChatThread } from "./chat/ChatThread";
 
@@ -23,7 +22,7 @@ function when(ts: number): string {
 }
 
 export function Chat() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useLang();
   const lessonId = useApp((s) => s.lessonId);
   const list = useChat((s) => s.list);
   const thread = useChat((s) => s.thread);
@@ -37,7 +36,8 @@ export function Chat() {
   const [editing, setEditing] = useState(false);
   // iPhone : la liste des conversations, ou une conversation (un retour mène à la liste)
   const compact = useCompact();
-  const [listOpen, setListOpen] = useState(true);
+  // iPhone : la liste d'abord, ou une conversation neuve quand il n'y en a pas encore
+  const [listOpen, setListOpen] = useState(() => useChat.getState().list.length > 0);
   const openThread = (id: number) => {
     setListOpen(false);
     void open(id);
@@ -68,7 +68,7 @@ export function Chat() {
   const del = async (c: ChatSummary) => {
     const name = c.title || t("cette conversation", "this conversation");
     const ok = await confirmAsk(
-      t(`Supprimer « ${name} » ? Ses messages seront effacés.`, `Delete “${name}”? Its messages will be erased.`),
+      t(`Supprimer « ${name} » et ses messages ?`, `Delete “${name}” and its messages?`),
       t("Supprimer la conversation", "Delete the conversation"),
       t("Supprimer", "Delete"),
     );
@@ -76,7 +76,7 @@ export function Chat() {
     await remove(c.id);
   };
 
-  const title = frenchSpaces(thread?.chat.title || t("Nouvelle conversation", "New conversation"));
+  const title = thread ? frenchSpaces(thread.chat.title || t("Nouvelle conversation", "New conversation")) : "";
   return (
     <>
       <div className="titlebar drag" data-tauri-drag-region />
@@ -85,33 +85,20 @@ export function Chat() {
           <div className="chat-side-head">
             <h1>Chat</h1>
             <button className="icon-btn" onClick={startFresh} aria-label={t("Nouvelle conversation", "New conversation")} title={t("Nouvelle conversation", "New conversation")}>
-              <Icon name="edit" size={17} />
+              <Icon name="plus" size={18} />
             </button>
           </div>
-          <p className="chat-side-sub">
-            {t(`Un professeur de ${langInfo(lang).name.toLowerCase()} sur votre Mac`, `Your ${langInfo(lang).name} teacher, on your Mac`)}
-          </p>
           <div className="chat-list">
-            <button className={`chat-item new ${!thread ? "on" : ""}`} onClick={startFresh}>
-              {!thread && <motion.span layoutId="chat-pill" className="chat-pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-              <span className="chat-item-icon">
-                <Icon name="plus" size={14} stroke={2} />
-              </span>
-              <span className="chat-item-text">
-                <strong>{t("Nouvelle conversation", "New conversation")}</strong>
-              </span>
-            </button>
             <AnimatePresence initial={false}>
               {list.map((c) => {
                 const on = thread?.chat.id === c.id;
                 return (
                   <motion.div key={c.id} layout="position" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="chat-item-row">
                     <button className={`chat-item ${on ? "on" : ""}`} onClick={() => (on ? setListOpen(false) : openThread(c.id))}>
-                      {on && <motion.span layoutId="chat-pill" className="chat-pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-                      <span className="chat-item-icon">{pending?.chatId === c.id ? <span className="ember" /> : <Icon name={c.lesson_id ? "book" : "chat"} size={14} />}</span>
+                      {on && <motion.span layoutId="chat-pill" className="chat-pill" transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} />}
                       <span className="chat-item-text">
                         <strong>{frenchSpaces(c.title || t("Nouvelle conversation", "New conversation"))}</strong>
-                        <small>{c.lesson_title ?? (c.preview || t("Aucun message", "No messages"))}</small>
+                        <small>{pending?.chatId === c.id ? t("Réponse en cours", "Answering") : (c.lesson_title ?? c.preview)}</small>
                       </span>
                       <span className="chat-item-when num">{when(c.updated_at)}</span>
                     </button>
@@ -151,7 +138,7 @@ export function Chat() {
                 }}
               />
             ) : (
-              <h2 onDoubleClick={() => thread && setEditing(true)} title={thread ? t("Double-cliquez pour renommer", "Double-click to rename") : undefined}>
+              <h2 onDoubleClick={() => thread && setEditing(true)} title={thread ? t("Double-clic pour renommer", "Double-click to rename") : undefined}>
                 {title}
               </h2>
             )}

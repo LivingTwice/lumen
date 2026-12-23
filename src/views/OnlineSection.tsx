@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "../components/Icon";
-import { Orb, Sheet, Switch } from "../components/ui";
+import { EASE, Mark, Sheet, Switch } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { openSource } from "../lib/discover";
 import { t } from "../lib/i18n";
@@ -14,8 +14,8 @@ import type { OnlineCheck } from "../lib/types";
 /* Réglages › IA : où travaille l'IA (sur ce Mac ou en ligne), et l'IA en ligne :
    fournisseur, clé vérifiée, modèle, ce qu'elle prend en charge. */
 
-const TILE = { type: "spring", stiffness: 520, damping: 40 } as const;
-const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
+const TILE = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as const;
+const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { duration: 0.24, ease: EASE } };
 
 /** Sur ce Mac (par défaut) ou en ligne : deux tuiles comme celles de la puissance. */
 export function EnginePicker() {
@@ -32,20 +32,14 @@ export function EnginePicker() {
       online: false,
       icon: "laptop",
       name: t("Sur ce Mac", "On this Mac"),
-      desc: t(
-        "Hors ligne, gratuit et privé : rien ne quitte votre Mac. Qwen3.5, à la puissance choisie plus bas.",
-        "Offline, free and private: nothing leaves your Mac. Qwen3.5, at the power chosen below.",
-      ),
+      desc: t("Hors ligne et gratuit", "Offline and free"),
       tag: t("Par défaut", "Default"),
     },
     {
       online: true,
       icon: "cloud",
       name: t("En ligne", "Online"),
-      desc: t(
-        "Des modèles bien plus grands, plus fins, rapides même sur un petit Mac. Avec votre propre clé, chez le fournisseur de votre choix.",
-        "Much bigger, finer models, fast even on a small Mac. With your own key, at the provider of your choice.",
-      ),
+      desc: t("Modèles plus grands, avec votre clé", "Larger models, with your key"),
       tag: t("Facultatif", "Optional"),
     },
   ];
@@ -185,8 +179,8 @@ function OnlineKey({ provider: p }: { provider: OnlineProvider }) {
       <AnimatePresence initial={false}>
         {busy && (
           <motion.div key="busy" className="key-note" {...enter}>
-            <Orb size={16} />
-            <span>{custom ? t("Lumen pose une petite question au serveur…", "Lumen is asking the server a little question…") : t(`Lumen pose une petite question à ${p.name}…`, `Lumen is asking ${p.name} a little question…`)}</span>
+            <Mark size={16} />
+            <span>{custom ? t("Vérification…", "Checking…") : t("Vérification…", "Checking…")}</span>
           </motion.div>
         )}
         {error && (
@@ -200,7 +194,7 @@ function OnlineKey({ provider: p }: { provider: OnlineProvider }) {
             <span className="key-check">
               <Icon name="check" size={13} stroke={2.4} />
             </span>
-            <span>{t(`Prêt. ${done.model} a répondu en ${latency(done.ms)}.`, `Ready. ${done.model} answered in ${latency(done.ms)}.`)}</span>
+            <span>{t(`${done.model} a répondu en ${latency(done.ms)}`, `${done.model} answered in ${latency(done.ms)}`)}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -237,7 +231,7 @@ function OnlineKey({ provider: p }: { provider: OnlineProvider }) {
             {saved
               ? p.id === "nvidia"
                 ? t("Votre compte et vos clés :", "Your account and your keys:")
-                : t("Votre compte, son crédit et vos clés :", "Your account, its credit and your keys:")
+                : t("Compte et clés :", "Account and keys:")
               : t("Pas encore de clé ? Créez-la sur", "No key yet? Create one at")}{" "}
             <a
               className="link"
@@ -250,8 +244,8 @@ function OnlineKey({ provider: p }: { provider: OnlineProvider }) {
               {hostOf(p.keyUrl)} <Icon name="external" size={12} stroke={2} />
             </a>
             {p.id === "gemini"
-              ? t(". C'est la même clé que pour les podcasts ; elle reste sur ce Mac.", ". It's the same key as for podcasts; it stays on this Mac.")
-              : t(". Elle reste sur ce Mac, jamais dans la sauvegarde.", ". It stays on this Mac, never in the backup.")}
+              ? t(". La même que pour les podcasts, gardée sur ce Mac", ". The same as for podcasts, kept on this Mac")
+              : t(". Gardée sur ce Mac, jamais dans la sauvegarde", ". Kept on this Mac, never in the backup")}
           </>
         ) : (
           t("Ollama : http://localhost:11434/v1 · LM Studio : http://localhost:1234/v1", "Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1")
@@ -302,10 +296,7 @@ function ChatGptAccount() {
       set(s);
       setBusy(null);
       if (!s.plan) {
-        setError(t(
-          "Connecté, mais ce compte n'a pas accordé l'usage de son forfait : il faut un abonnement Plus ou Pro, et accepter « Utiliser votre forfait » dans la fenêtre de ChatGPT.",
-          "Signed in, but this account didn't grant use of its plan: it takes a Plus or Pro subscription, and accepting “Use your plan” in ChatGPT's window.",
-        ));
+        setError(t("Il faut un abonnement Plus ou Pro, et accepter « Utiliser votre forfait » dans ChatGPT", "You need a Plus or Pro plan, and to accept “Use your plan” in ChatGPT"));
         return;
       }
       // une seule fois : ce que cela veut dire pour le forfait
@@ -351,8 +342,8 @@ function ChatGptAccount() {
             {status?.expired
               ? t(`La connexion de ${status.email || "votre compte"} a expiré.`, `The connection of ${status.email || "your account"} has expired.`)
               : isIOS
-                ? t("Connectez-vous à ChatGPT dans la page qui s'ouvre et acceptez : aucune clé à copier.", "Sign in to ChatGPT on the page that opens and accept: no key to copy.")
-                : t("Ouvrez ChatGPT dans le navigateur, acceptez, et revenez : aucune clé à copier.", "Open ChatGPT in the browser, accept, and come back: no key to copy.")}
+                ? t("Acceptez dans la page qui s'ouvre", "Accept in the page that opens")
+                : t("Acceptez dans le navigateur, puis revenez", "Accept in the browser, then come back")}
           </span>
           {busy === "in" ? (
             <button className="btn sm ghost" onClick={() => void api().modelCancel("chatgpt")}>
@@ -380,14 +371,14 @@ function ChatGptAccount() {
       <AnimatePresence initial={false}>
         {busy === "in" && (
           <motion.div key="in" className="key-note" {...enter}>
-            <Orb size={16} />
-            <span>{isIOS ? t("Terminez la connexion dans la page de ChatGPT…", "Finish signing in on the ChatGPT page…") : t("Terminez la connexion dans votre navigateur…", "Finish signing in in your browser…")}</span>
+            <Mark size={16} />
+            <span>{isIOS ? t("Terminez dans la page de ChatGPT", "Finish in the ChatGPT page") : t("Terminez dans votre navigateur", "Finish in your browser")}</span>
           </motion.div>
         )}
         {busy === "check" && (
           <motion.div key="check" className="key-note" {...enter}>
-            <Orb size={16} />
-            <span>{t("Lumen pose une petite question à ChatGPT…", "Lumen is asking ChatGPT a little question…")}</span>
+            <Mark size={16} />
+            <span>{t("Vérification…", "Checking…")}</span>
           </motion.div>
         )}
         {error && (
@@ -401,17 +392,14 @@ function ChatGptAccount() {
             <span className="key-check">
               <Icon name="check" size={13} stroke={2.4} />
             </span>
-            <span>{t(`Prêt. ${done.model} a répondu en ${latency(done.ms)}.`, `Ready. ${done.model} answered in ${latency(done.ms)}.`)}</span>
+            <span>{t(`${done.model} a répondu en ${latency(done.ms)}`, `${done.model} answered in ${latency(done.ms)}`)}</span>
           </motion.div>
         )}
         {ready && status?.paused_minutes != null && (
           <motion.div key="pause" className="key-note error" {...enter}>
             <Icon name="clock" size={15} />
             <span>
-              {t(
-                `Limite de votre forfait atteinte : Lumen traduit avec l'IA de ce Mac pendant encore ${status.paused_minutes} min.`,
-                `Your plan's limit is reached: Lumen translates with this Mac's AI for ${status.paused_minutes} more min.`,
-              )}
+              {t(`Limite du forfait atteinte, l'IA de ce Mac prend le relais pendant ${status.paused_minutes} min`, `Plan limit reached, this Mac's AI takes over for ${status.paused_minutes} min`)}
             </span>
           </motion.div>
         )}
@@ -444,10 +432,7 @@ function ChatGptAccount() {
             {t(" : ce que Lumen consomme, et la limite que vous lui laissez. ", ": what Lumen uses, and the limit you allow it. ")}
           </>
         )}
-        {t(
-          "Lumen va doucement : un mot touché ne part qu'au bout d'un tiers de seconde, et si vous en touchez plusieurs à la suite, seul celui où vous vous arrêtez est envoyé. Au plus 30 traductions par minute, chacune gardée : un mot déjà traduit ne repart pas.",
-          "Lumen takes it easy: a tapped word only goes out after a third of a second, and if you tap several in a row, only the one you stop on is sent. At most 30 translations a minute, each one kept: a word already translated isn't sent again.",
-        )}
+        {t("Au plus 30 traductions par minute, gardées une fois faites", "At most 30 translations per minute, kept once done")}
       </span>
 
       {/* dans le document : la page des Réglages garde un filtre de son entrée, qui
@@ -474,10 +459,7 @@ function ChatGptAccount() {
           }
         >
           <p>
-            {t(
-              "Le sens des mots, la traduction des phrases et le chat de Lumen puisent désormais dans votre forfait ChatGPT, comme Codex. Vous pouvez suivre et limiter ce que Lumen utilise dans ChatGPT, Réglages › Utilisation.",
-              "Word meanings, sentence translation and Lumen's chat now draw on your ChatGPT plan, like Codex. You can follow and limit what Lumen uses in ChatGPT, Settings › Usage.",
-            )}{" "}
+            {t("La traduction et le chat puisent dans votre forfait. Suivi et limite dans ChatGPT, Réglages › Utilisation.", "Translation and chat draw on your plan. Track and limit it in ChatGPT, Settings › Usage.")}{" "}
             <a className="link" href={status?.manage_url} onClick={manage}>
               {t("Gérer l'utilisation", "Manage usage")}
             </a>
@@ -501,7 +483,7 @@ export function OnlineSection() {
     <>
       <section className="set-section">
         <h3>{t("Fournisseur", "Provider")}</h3>
-        <p>{t("Là où partent vos demandes. Chacun a sa clé, gardée sur ce Mac.", "Where your requests go. Each one has its own key, kept on this Mac.")}</p>
+        <p>{t("Chacun a sa clé, gardée sur ce Mac", "Each has its own key, kept on this Mac")}</p>
         <div className="places online-places" role="radiogroup" aria-label={t("Fournisseur", "Provider")}>
           {onlineProviders().map((x) => {
             const on = x.id === p.id;
@@ -547,10 +529,7 @@ export function OnlineSection() {
             <div className="grow">
               <strong>{t("Sens des mots et traduction des phrases", "Word meanings and sentence translation")}</strong>
               <span>
-                {t(
-                  "Au toucher d'un mot, dans les leçons et les sous-titres. Sans connexion, Lumen traduit avec le modèle de ce Mac s'il est installé.",
-                  "When you tap a word, in lessons and subtitles. Without a connection, Lumen translates with this Mac's model if it's installed.",
-                )}
+                {t("Hors connexion, le modèle de ce Mac prend le relais", "Offline, this Mac's model takes over")}
               </span>
             </div>
             <Switch on={st.words} onChange={(v) => void setSetting("online_words", v ? "1" : "0")} label={t("Traduction en ligne", "Online translation")} />
@@ -558,12 +537,6 @@ export function OnlineSection() {
           <div className="set-row">
             <div className="grow">
               <strong>{t("Chat et Simplifier", "Chat and Simplify")}</strong>
-              <span>
-                {t(
-                  "Un grand modèle lit des leçons plus longues en entier et explique avec plus de finesse.",
-                  "A large model reads longer lessons in full and explains with more nuance.",
-                )}
-              </span>
             </div>
             <Switch on={st.chat} onChange={(v) => void setSetting("online_chat", v ? "1" : "0")} label={t("Chat en ligne", "Online chat")} />
           </div>
@@ -576,21 +549,15 @@ export function OnlineSection() {
             <div className="grow">
               <strong>{t("Ce qui part en ligne", "What goes online")}</strong>
               <span>
-                {t(
-                  "Le mot touché et sa phrase, le texte à simplifier, vos questions au chat avec la leçon jointe. Votre profil, votre vocabulaire et votre progression restent sur ce Mac. Chaque traduction est gardée : un mot déjà traduit ne repart pas. La transcription et la voix restent toujours sur ce Mac.",
-                  "The tapped word and its sentence, the text to simplify, your chat questions with the attached lesson. Your profile, vocabulary and progress stay on this Mac. Every translation is kept: a word already translated isn't sent again. Transcription and the voice always stay on this Mac.",
-                )}
+                {t("Le mot touché et sa phrase, le texte à simplifier, vos questions avec la leçon jointe. Jamais votre profil ni votre vocabulaire.", "The word you tap and its sentence, the text to simplify, your questions with the attached lesson. Never your profile or your vocabulary.")}
               </span>
             </div>
           </div>
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Et mon abonnement ChatGPT, Claude ou Gemini ?", "What about my ChatGPT, Claude or Gemini subscription?")}</strong>
+              <strong>{t("Abonnements", "Subscriptions")}</strong>
               <span>
-                {t(
-                  "ChatGPT Plus ou Pro : choisissez la tuile ChatGPT et connectez-vous, OpenAI permet aux applications open source comme Lumen d'utiliser votre forfait. Claude Pro et Google AI Pro, en revanche, ne servent que dans les applications de leur éditeur : Anthropic et Google suspendent les comptes qui les utilisent ailleurs. Il faut alors une clé, payée à l'usage, ou une clé gratuite : Gemini ou NVIDIA.",
-                  "ChatGPT Plus or Pro: pick the ChatGPT tile and sign in, OpenAI lets open-source apps like Lumen use your plan. Claude Pro and Google AI Pro, however, only work in their maker's own apps: Anthropic and Google suspend accounts that use them elsewhere. Then you need a key, paid as you go, or a free key: Gemini or NVIDIA.",
-                )}
+                {t("ChatGPT Plus ou Pro : tuile ChatGPT. Claude Pro et Google AI Pro ne servent que dans les applications de leur éditeur : prenez une clé, gratuite chez Gemini et NVIDIA.", "ChatGPT Plus or Pro: ChatGPT tile. Claude Pro and Google AI Pro only work in their maker's apps: use a key, free with Gemini and NVIDIA.")}
               </span>
             </div>
           </div>

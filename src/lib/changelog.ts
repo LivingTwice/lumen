@@ -39,7 +39,8 @@ export const RELEASES = (data as { releases: Release[] }).releases.map((r) => ({
 
 /** Texte dans la langue de l'interface. */
 export function tx(x: Text): string {
-  return t(x.fr, x.en);
+  // espace insécable devant « : ; ! ? » » et après « « » (typographie française)
+  return t(x.fr.replace(/ ([:;!?»])/g, "\u00a0$1").replace(/« /g, "«\u00a0"), x.en);
 }
 
 /** « 0.3.0 (aperçu navigateur) » → [0, 3, 0] */

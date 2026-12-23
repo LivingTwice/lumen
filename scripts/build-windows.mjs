@@ -56,12 +56,14 @@ const missing = [
   ["llvm", existsSync(join(prefix, "opt/llvm/bin/clang-cl"))],
   ["lld", existsSync(join(prefix, "opt/lld/bin/lld-link"))],
   ["nsis", has("makensis")],
+  // CMake compile whisper.cpp et llama.cpp avec Ninja (cargo-xwin ne le fournit pas)
+  ["ninja", has("ninja")],
   ["vulkan-headers", existsSync(join(prefix, "opt/vulkan-headers/include/vulkan/vulkan.hpp"))],
   ["spirv-headers", existsSync(join(prefix, "opt/spirv-headers/include/spirv"))],
   ["shaderc", existsSync(join(prefix, "opt/shaderc/bin/glslc"))],
 ].filter(([, ok]) => !ok);
 if (missing.length) {
-  if (!brew) fail("Homebrew est introuvable : il faut LLVM, lld, NSIS et les outils de Vulkan pour compiler la version Windows.");
+  if (!brew) fail("Homebrew est introuvable : il faut LLVM, lld, NSIS, Ninja et les outils de Vulkan pour compiler la version Windows.");
   console.log(`  Installation de ${missing.map(([n]) => n).join(", ")}…`);
   run(`"${brew}" install ${missing.map(([n]) => n).join(" ")}`);
 }

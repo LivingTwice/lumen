@@ -153,7 +153,7 @@ export function UpNext({ next, onGo, onCancel }: { next: LessonSummary; onGo(): 
       initial={{ opacity: 0, y: 18, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 10, scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 320, damping: 28 }}
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
     >
       <span className="up-thumb">
         <Cover lesson={next} bare />

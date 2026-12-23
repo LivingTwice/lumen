@@ -6,8 +6,32 @@ import { Icon } from "./Icon";
 import { formatNumber, t } from "../lib/i18n";
 import { timeParts } from "../lib/progress";
 
-export function Orb({ size = 22 }: { size?: number }) {
-  return <span className="orb" style={{ width: size, height: size, ["--s" as string]: `${size}px` }} aria-hidden="true" />;
+/** La seule courbe de Lumen (la même que `--ease-out`). */
+export const EASE = [0.22, 1, 0.36, 1] as const;
+
+/** La marque de Lumen : une fenêtre allumée, à quatre carreaux. `busy` : ils s'allument l'un après l'autre. */
+export function Mark({ size = 22, busy = false }: { size?: number; busy?: boolean }) {
+  return (
+    <svg className={`mark ${busy ? "lighting" : ""}`} width={(size * 18) / 24} height={size} viewBox="0 0 18 24" fill="var(--light-strong)" aria-hidden="true">
+      <path d="M0 9A8.2 8.2 0 0 1 8.2.4V9z" />
+      <path d="M9.8.4A8.2 8.2 0 0 1 18 9H9.8z" />
+      <rect x="0" y="10.6" width="8.2" height="13.4" rx="1" />
+      <rect x="9.8" y="10.6" width="8.2" height="13.4" rx="1" />
+    </svg>
+  );
+}
+
+/** Une part, en fenêtres : dix carreaux, autant d'allumés que de dizaines de pour cent. */
+export function PaneMeter({ value, of = 10, title }: { value: number; of?: number; title?: string }) {
+  // presque tout ou presque rien ne s'arrondit pas à tout ou rien
+  const lit = value <= 0 ? 0 : value >= 100 ? of : Math.min(of - 1, Math.max(1, Math.round((value / 100) * of)));
+  return (
+    <span className="pane-meter" title={title} role="img" aria-label={title}>
+      {Array.from({ length: of }, (_, i) => (
+        <i key={i} className={i < lit ? "on" : ""} />
+      ))}
+    </span>
+  );
 }
 
 export function Segmented<T extends string>({
@@ -37,7 +61,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
         >
           {o.value === value && (
-            <motion.span layoutId={`seg-${id}`} className="seg-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+            <motion.span layoutId={`seg-${id}`} className="seg-pill" transition={{ duration: 0.28, ease: EASE }} />
           )}
           {o.label}
         </button>
@@ -62,7 +86,7 @@ export function Toasts() {
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            transition={{ duration: 0.32, ease: EASE }}
           >
             {t.kind === "light" && <span className="toast-glow" />}
             {t.text}
@@ -120,10 +144,10 @@ export function Sheet({
             role="dialog"
             aria-modal="true"
             style={width ? { width: `min(${width}px, 100%)` } : undefined}
-            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            initial={{ opacity: 0, y: 16, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            transition={{ duration: 0.36, ease: EASE }}
           >
             <div className="sheet-head">
               <h2>{title}</h2>
@@ -138,19 +162,6 @@ export function Sheet({
       )}
     </AnimatePresence>
   );
-}
-
-/** Lumière qui suit le pointeur sur une surface (.glow-surface). */
-export function useGlow<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const onMouseMove = useCallback((e: React.MouseEvent) => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
-  }, []);
-  return { ref, onMouseMove };
 }
 
 /** Place d'un menu ouvert, en coordonnées de la fenêtre. */
@@ -245,7 +256,7 @@ export function Menu({
                 initial={{ y: "110%" }}
                 animate={{ y: 0 }}
                 exit={{ y: "110%" }}
-                transition={{ type: "spring", stiffness: 520, damping: 42 }}
+                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
                 drag="y"
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0.05, bottom: 0.6 }}
@@ -351,9 +362,8 @@ export function ScrollTop({ target, after = 480 }: { target: RefObject<HTMLEleme
           initial={{ opacity: 0, y: 14, scale: 0.86 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 10, scale: 0.9, transition: { duration: 0.16, ease: "easeOut" } }}
-          whileHover={{ y: -2 }}
-          whileTap={{ scale: 0.92 }}
-          transition={{ type: "spring", stiffness: 380, damping: 26 }}
+          whileTap={{ scale: 0.95 }}
+          transition={{ duration: 0.28, ease: EASE }}
         >
           <Icon name="up" size={18} stroke={2.2} />
         </motion.button>

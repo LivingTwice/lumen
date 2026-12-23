@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Icon } from "../components/Icon";
-import { Orb, Switch } from "../components/ui";
+import { EASE, Mark, Switch } from "../components/ui";
 import { isTauri } from "../lib/api";
 import { t } from "../lib/i18n";
 import { langInfo, langLower } from "../lib/langs";
 import { LINGQ_KEY_URL, plural, stageText, summary, useLingq } from "../lib/lingq";
 import { formatNumber, useApp } from "../lib/store";
 
-const enter = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
+const enter = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { duration: 0.24, ease: EASE } };
 
 function openKeyPage() {
   if (isTauri) void import("@tauri-apps/plugin-opener").then((o) => o.openUrl(LINGQ_KEY_URL));
@@ -24,7 +24,6 @@ export function LingqSection() {
   const busy = lq.phase === "scanning" || lq.phase === "importing";
   const pct = lq.total ? Math.min(100, (lq.done / lq.total) * 100) : 0;
   const chosen = lq.account.filter((a) => lq.chosen.includes(a.lang));
-  const lessonCount = chosen.reduce((n, a) => n + a.lessons, 0);
   const canStart = chosen.length > 0 && (lq.vocab || lq.lessons);
 
   return (
@@ -76,7 +75,7 @@ export function LingqSection() {
         <AnimatePresence initial={false}>
           {lq.phase === "scanning" && (
             <motion.div key="scan" className="set-row lingq-wait" {...enter}>
-              <Orb size={18} />
+              <Mark size={18} />
               <span>{t("Lecture de votre compte LingQ, langue par langue…", "Reading your LingQ account, language by language…")}</span>
             </motion.div>
           )}
@@ -93,7 +92,7 @@ export function LingqSection() {
           <motion.div key="account" className="set-card lingq-account" {...enter}>
             {lq.phase === "importing" ? (
               <div className="lingq-progress">
-                <Orb size={30} />
+                <Mark size={30} />
                 <div className="grow">
                   <strong>{stageText(lq.stage)}</strong>
                   <div className="bar live">
@@ -166,10 +165,7 @@ export function LingqSection() {
                   <div className="grow">
                     <strong>{t("Vocabulaire", "Vocabulary")}</strong>
                     <span>
-                      {t(
-                        "Mots connus, ignorés et LingQ, avec traductions, notes et contexte. Les niveaux 1 à 3 restent en apprentissage, le niveau 4 et ✓ deviennent connus.",
-                        "Known and ignored words and LingQs, with translations, notes and context. Levels 1 to 3 stay in learning, level 4 and ✓ become known.",
-                      )}
+                      {t("Avec traductions, notes et contexte", "With translations, notes and context")}
                     </span>
                   </div>
                   <Switch on={lq.vocab} onChange={(v) => lq.setOption("vocab", v)} label={t("Importer le vocabulaire", "Import the vocabulary")} />
@@ -178,10 +174,7 @@ export function LingqSection() {
                   <div className="grow">
                     <strong>{t("Leçons", "Lessons")}</strong>
                     <span>
-                      {t(
-                        `${lessonCount > 0 ? `Le texte ${lessonCount > 1 ? `des ${formatNumber(lessonCount)} leçons` : "de la leçon"} de vos cours` : "Le texte des leçons de vos cours"}, rangé par cours dans la bibliothèque.`,
-                        `The text of ${lessonCount > 1 ? `the ${formatNumber(lessonCount)} lessons` : "the lessons"} in your courses, sorted by course in the library.`,
-                      )}
+                      {t("Rangées par cours dans la bibliothèque", "Sorted by course in the library")}
                     </span>
                   </div>
                   <Switch on={lq.lessons} onChange={(v) => lq.setOption("lessons", v)} label={t("Importer les leçons", "Import the lessons")} />
@@ -190,7 +183,7 @@ export function LingqSection() {
                   <div className="set-row">
                     <div className="grow">
                       <strong>{t("Audio des leçons", "Lesson audio")}</strong>
-                      <span>{t("Écoute synchronisée avec la lanterne. Comptez quelques Mo par leçon.", "Listening in sync with the lantern. Allow a few MB per lesson.")}</span>
+                      <span>{t("Quelques Mo par leçon", "A few MB per lesson")}</span>
                     </div>
                     <Switch on={lq.audio} onChange={(v) => lq.setOption("audio", v)} label={t("Importer l'audio", "Import the audio")} />
                   </div>
@@ -198,12 +191,9 @@ export function LingqSection() {
 
                 <div className="set-row lingq-go">
                   <p className="lingq-note">
-                    {t(
-                      "Rien n'est effacé : un mot déjà présent garde son statut s'il est plus avancé, et une leçon déjà importée n'est pas dupliquée. Sur LingQ, les leçons lues pour l'import remontent dans votre étagère « Continuer ».",
-                      "Nothing is erased: a word already there keeps its status if it is further along, and a lesson already imported isn't duplicated. On LingQ, the lessons read for the import move up in your “Continue” shelf.",
-                    )}
+                    {t("Rien n'est effacé ni dupliqué. Sur LingQ, les leçons lues remontent dans « Continuer ».", "Nothing is erased or duplicated. On LingQ, the lessons read move up in “Continue”.")}
                   </p>
-                  <button className="btn primary glow" disabled={!canStart} onClick={() => lq.start(key)}>
+                  <button className="btn primary" disabled={!canStart} onClick={() => lq.start(key)}>
                     <Icon name="import" size={15} /> {lq.phase === "done" ? t("Importer à nouveau", "Import again") : t("Tout importer", "Import everything")}
                   </button>
                 </div>

@@ -6,6 +6,8 @@ src-tauri/binaries
 src-tauri/gen/*
 !src-tauri/gen/apple
 *.log
+# ville de l'app sans ses types, le temps de rendre les images (scripts/design.mjs)
+design/town.js
 .DS_Store
 tsconfig.tsbuildinfo
 Lumen.app

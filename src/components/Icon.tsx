@@ -3,6 +3,7 @@ import type { SVGProps } from "react";
 const P: Record<string, string> = {
   playlist: "M4 6.5h11 M4 11.5h11 M4 16.5h6.5 M15 14v6.6l5.2-3.3z",
   grip: "M9 6.5h.01 M15 6.5h.01 M9 12h.01 M15 12h.01 M9 17.5h.01 M15 17.5h.01",
+  home: "M4 11.4L12 4.6l8 6.8V20H4z M10 20v-4.6a2 2 0 0 1 4 0V20",
   library: "M4 5h4v14H4z M10 5h4v14h-4z M16.2 6.2l3.4-.9 2.6 12.8-3.4.9z",
   book: "M3 6c3-1.2 6-1.2 9 1 3-2.2 6-2.2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1z M12 7v12",
   cards: "M4 8h16v11H4z M7 5h10",

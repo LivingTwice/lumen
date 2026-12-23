@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { BookCover, Cover, KIND } from "../../components/Cover";
 import { Icon } from "../../components/Icon";
-import { Orb } from "../../components/ui";
+import { Mark } from "../../components/ui";
 import { youtubeId } from "../../lib/covers";
 import { count, t } from "../../lib/i18n";
 import { progressOf, readBook, type BookView } from "../../lib/playlists";
@@ -25,7 +25,7 @@ import {
   type SortKey,
 } from "./entries";
 
-const SLIDE = { type: "spring", stiffness: 420, damping: 40, mass: 0.8 } as const;
+const SLIDE = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as const;
 
 const columns = (): { key: SortKey; label: string; cls: string }[] => [
   { key: "title", label: t("Nom", "Name"), cls: "c-name" },
@@ -96,7 +96,7 @@ export function LibraryList({
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, transition: { duration: 0.14 } }}
-              transition={{ default: rise(i) !== undefined ? { delay: Math.min(rise(i)!, 16) * 0.022, type: "spring", stiffness: 300, damping: 30 } : { duration: 0.2 }, layout: SLIDE }}
+              transition={{ default: rise(i) !== undefined ? { delay: Math.min(rise(i)!, 16) * 0.02, duration: 0.34, ease: [0.22, 1, 0.36, 1] } : { duration: 0.2 }, layout: SLIDE }}
             >
               <Row
                 e={e}
@@ -116,7 +116,7 @@ export function LibraryList({
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}
+                    transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
                   >
                     {e.b!.ls.map((l, j) => (
                       <Chapter key={l.id} b={e.b!} l={l} index={j} odd={chapterStripes[j]} hit={!!q && l.title.toLowerCase().includes(q)} />
@@ -194,7 +194,7 @@ function Row({
           {e.b ? (
             <span>
               {count(e.b.ls.length, "chapitre", "chapitres", "chapter", "chapters")}
-              {e.b.started && !e.b.completed ? t(` · reprise à « ${e.b.at.title} »`, ` · resumes at “${e.b.at.title}”`) : ""}
+              {e.b.started && !e.b.completed ? ` · ${e.b.at.title}` : ""}
             </span>
           ) : (
             e.l.collection && <span>{e.l.collection}</span>
@@ -246,7 +246,7 @@ function Chapter({ b, l, index, odd, hit }: { b: BookView; l: LessonSummary; ind
       <button className="lesson-hit" onClick={() => readBook(b, l.id)} aria-label={t(`Lire ${l.title}`, `Read ${l.title}`)} />
       <span className="c-lead" role="cell" />
       <span className="c-name" role="cell">
-        <span className="lib-index num">{here ? <Orb size={9} /> : index + 1}</span>
+        <span className="lib-index num">{here ? <Mark size={9} /> : index + 1}</span>
         <span className="lib-name">
           <strong>{l.title}</strong>
           {here && <span>{t("Reprise ici", "Resumes here")}</span>}

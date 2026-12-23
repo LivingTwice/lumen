@@ -1,6 +1,83 @@
 {
-  "_lisezmoi": "Nouveautés montrées après chaque mise à jour (components/News.tsx) et notes de publication. Ajouter ce qui change sous la version \"next\" au fil du travail ; « Publier une version » lui donne son numéro et sa date. Icônes : noms de components/Icon.tsx. Actions : \"tour\" (visite guidée), \"guide\", \"settings:<page>\" (profile, general, langs, reading, voice, discover, podcasts, ai, videos, backup, storage, lingq, about), \"import:<onglet>\" (text, link, file, media, podcast), \"view:<vue>\" (library, discover, playlists, chat, vocab, progress).",
+  "_lisezmoi": "Nouveautés montrées après chaque mise à jour (components/News.tsx) et notes de publication. Ajouter ce qui change sous la version \"next\" au fil du travail ; « Publier une version » lui donne son numéro et sa date. Icônes : noms de components/Icon.tsx. Actions : \"tour\" (visite guidée), \"guide\", \"settings:<page>\" (profile, general, langs, reading, voice, discover, podcasts, ai, videos, backup, storage, lingq, about), \"import:<onglet>\" (text, link, file, media, podcast), \"view:<vue>\" (home, review, library, discover, playlists, chat, vocab, progress).",
   "releases": [
+    {
+      "version": "2.0.0",
+      "date": "2026-12-23",
+      "title": { "fr": "Lumen fait peau neuve", "en": "A brand-new Lumen" },
+      "items": [
+        {
+          "icon": "image",
+          "title": { "fr": "Un nouveau visage, une nouvelle icône", "en": "A new face, a new icon" },
+          "body": {
+            "fr": "Toutes les pages sont redessinées, sur Mac, Windows, iPhone et iPad. L'icône est une fenêtre allumée dont les carreaux sont les pages d'un livre.",
+            "en": "Every page is redesigned, on Mac, Windows, iPhone and iPad. The icon is a lit window whose panes are the pages of a book."
+          }
+        },
+        {
+          "icon": "home",
+          "title": { "fr": "Votre ville", "en": "Your town" },
+          "body": {
+            "fr": "Chaque mot connu allume une fenêtre, et l'objectif du jour allume le phare. Chaque langue a sa ville.",
+            "en": "Every known word lights a window, and the daily goal lights the lighthouse. Each language has its own town."
+          },
+          "action": "view:home"
+        },
+        {
+          "icon": "cards",
+          "title": { "fr": "Réviser dans la phrase", "en": "Review in the sentence" },
+          "body": {
+            "fr": "Les mots à l'étude reviennent dans la phrase où vous les avez touchés, au bon moment.",
+            "en": "Words you're learning come back in the sentence where you tapped them, at the right time."
+          },
+          "action": "view:review"
+        },
+        {
+          "icon": "search",
+          "title": { "fr": "Tout retrouver avec ⌘K", "en": "Find anything with ⌘K" },
+          "body": {
+            "fr": "Une leçon, un mot, un réglage ou une recherche en ligne, depuis un seul champ.",
+            "en": "A lesson, a word, a setting or an online search, from a single field."
+          }
+        },
+        {
+          "icon": "text",
+          "title": { "fr": "Lire sans s'arrêter", "en": "Read without stopping" },
+          "body": {
+            "fr": "Survolez un mot à l'étude pour revoir son sens. La lampe de lecture ne garde éclairée que la phrase en cours. Le panneau de droite liste les mots de la page.",
+            "en": "Hover a word you're learning to see its meaning again. The reading lamp keeps only the current sentence lit. The right panel lists the words on the page."
+          },
+          "action": "settings:reading"
+        },
+        {
+          "icon": "edit",
+          "title": { "fr": "Des mots qui se corrigent", "en": "Words you can edit" },
+          "body": {
+            "fr": "Ouvrez un mot pour voir sa phrase, corriger sa traduction ou ajouter une note. Un mot retiré se récupère.",
+            "en": "Open a word to see its sentence, fix its translation or add a note. A removed word can be brought back."
+          },
+          "action": "view:vocab"
+        },
+        {
+          "icon": "chart",
+          "title": { "fr": "Des progrès plus lisibles", "en": "Clearer progress" },
+          "body": {
+            "fr": "Touchez une mesure pour voir son graphique. Le calendrier est une façade dont chaque fenêtre est un jour.",
+            "en": "Tap a figure to see its chart. The calendar is a facade where each window is a day."
+          },
+          "action": "view:progress"
+        },
+        {
+          "icon": "globe",
+          "title": { "fr": "Changer de langue sans quitter la page", "en": "Switch language without leaving the page" },
+          "body": {
+            "fr": "Découvrir, la bibliothèque, vos mots et vos progrès passent aussitôt dans la langue choisie.",
+            "en": "Discover, the library, your words and your progress change to the language you pick right away."
+          },
+          "action": "view:discover"
+        }
+      ]
+    },
     {
       "version": "1.5.0",
       "date": "2026-11-23",

@@ -70,6 +70,9 @@ export function playableCodecs(): string[] {
 /** Touche des raccourcis, telle qu'on l'écrit : ⌘ sur Mac, Ctrl sous Windows. */
 export const modKey = isWindows ? "Ctrl" : "⌘";
 
+/** Un raccourci écrit à la manière du système : « ⌘K » ou « Ctrl+K ». */
+export const shortcut = (key: string) => (isWindows ? `Ctrl+${key}` : `⌘${key}`);
+
 /** La touche des raccourcis (⌘ sur Mac, Ctrl sous Windows) est-elle enfoncée ? */
 export function modDown(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return isWindows ? e.ctrlKey && !e.metaKey : e.metaKey;

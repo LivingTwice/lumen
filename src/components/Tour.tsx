@@ -1,25 +1,20 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { count, isEn, t } from "../lib/i18n";
-import { LANGS } from "../lib/langs";
+import { isEn, t } from "../lib/i18n";
 import { useSearch } from "../lib/search";
-import { formatBytes, useApp, type View } from "../lib/store";
+import { formatBytes, useApp, type View, useLang } from "../lib/store";
 import type { LangCode } from "../lib/types";
-import { Icon } from "./Icon";
+import { EASE } from "./ui";
 
-/* La visite guidée : après l'accueil, dans la première leçon. Un voile du soir couvre
-   l'application, une lumière éclaire ce dont on parle (la page, un mot à toucher, le
-   panneau du mot, « Terminer la page »…), une carte l'explique à côté. Deux scènes, au
-   milieu, montrent ce qu'est un modèle d'IA et pourquoi il compte. Le dernier chapitre
-   quitte la leçon pour montrer Découvrir et Progrès tels qu'ils sont, puis y revient. */
-
-const EASE = [0.16, 1, 0.3, 1] as const;
+/* La visite guidée : après l'accueil, dans la première leçon. Un voile couvre l'application,
+   une ouverture montre ce dont on parle, une carte l'explique à côté. Une scène, au milieu,
+   montre ce que l'IA ajoute au dictionnaire. Les dernières étapes quittent la leçon pour
+   Découvrir, l'import et la ville, puis la visite y revient. */
 
 type Side = "left" | "right" | "top" | "bottom";
 
 interface Step {
-  id: "page" | "display" | "word" | "panel" | "model" | "why" | "chat" | "status" | "finish" | "player" | "discover" | "search" | "import" | "progress" | "end";
-  chapter: number;
+  id: "page" | "word" | "panel" | "why" | "status" | "finish" | "player" | "display" | "chat" | "discover" | "import" | "town";
   /** vue où se passe l'étape (la leçon si rien n'est dit) : la visite s'y rend */
   view?: View;
   /** élément éclairé ("word" : un mot nouveau de la page) ; sans cible, une scène au milieu */
@@ -35,30 +30,27 @@ interface Step {
   scroll?: boolean;
   /** le panneau montre le mot de l'étape « word » (passé sans le toucher, ou leçon rouverte en revenant en arrière) */
   word?: boolean;
-  scene?: "model" | "why" | "end";
+  scene?: "why";
 }
 
 const STEPS: Step[] = [
-  { id: "page", chapter: 0, target: '[data-tour="page"]', side: ["right", "left", "bottom", "top"], pad: 16, radius: 18 },
-  { id: "display", chapter: 0, target: '[data-tour="display"]', side: ["bottom", "left"], pad: 6, radius: 12 },
-  { id: "word", chapter: 0, target: "word", side: ["bottom", "top", "right", "left"], pad: 7, radius: 10, wait: true },
-  { id: "panel", chapter: 0, target: '[data-tour="panel"]', side: ["left"], pad: -8, radius: 18, word: true },
-  { id: "model", chapter: 1, scene: "model" },
-  { id: "why", chapter: 1, scene: "why" },
-  { id: "chat", chapter: 1, target: '[data-tour="chat-tab"]', side: ["bottom", "left"], pad: 6, radius: 12 },
-  { id: "status", chapter: 2, target: '[data-tour="status"]', side: ["left"], pad: 8, radius: 14, pass: true, scroll: true, word: true },
-  { id: "finish", chapter: 2, target: '[data-tour="finish"]', side: ["top", "left", "right"], pad: 8, radius: 16 },
-  { id: "player", chapter: 2, target: '[data-tour="player"]', side: ["top"], pad: 8, radius: 18, pass: true },
-  { id: "discover", chapter: 3, view: "discover", target: '[data-tour="discover"]', side: ["bottom", "top"], pad: 10, radius: 18 },
-  { id: "search", chapter: 3, view: "discover", target: '[data-tour="search"]', side: ["bottom", "top"], pad: 10, radius: 22 },
-  { id: "import", chapter: 3, view: "discover", target: '[data-tour="import"]', side: ["right"], pad: 6, radius: 14 },
-  { id: "progress", chapter: 3, view: "progress", target: '[data-tour="streak"]', side: ["bottom", "right", "left"], pad: 8, radius: 24 },
-  { id: "end", chapter: 3, scene: "end" },
+  { id: "page", target: '[data-tour="page"]', side: ["right", "left", "bottom", "top"], pad: 16, radius: 18 },
+  { id: "word", target: "word", side: ["bottom", "top", "right", "left"], pad: 7, radius: 10, wait: true },
+  { id: "panel", target: '[data-tour="panel"]', side: ["left"], pad: -8, radius: 18, word: true },
+  { id: "why", scene: "why" },
+  { id: "status", target: '[data-tour="status"]', side: ["left"], pad: 8, radius: 14, pass: true, scroll: true, word: true },
+  { id: "finish", target: '[data-tour="finish"]', side: ["top", "left", "right"], pad: 8, radius: 16 },
+  { id: "player", target: '[data-tour="player"]', side: ["top"], pad: 8, radius: 18, pass: true },
+  { id: "display", target: '[data-tour="display"]', side: ["bottom", "left"], pad: 6, radius: 12 },
+  { id: "chat", target: '[data-tour="chat-tab"]', side: ["bottom", "left"], pad: 6, radius: 12 },
+  { id: "discover", view: "discover", target: '[data-tour="search"]', side: ["bottom", "top"], pad: 10, radius: 20 },
+  { id: "import", view: "discover", target: '[data-tour="import"]', side: ["bottom", "top"], pad: 6, radius: 14 },
+  { id: "town", view: "home", target: '[data-tour="town"]', side: ["right", "bottom"], pad: 16, radius: 20 },
 ];
 
 const viewOf = (s: Step): View => s.view ?? "reader";
 
-/** Montre la vue de l'étape : la leçon de la visite (toujours ouverte dans le store), Découvrir ou Progrès. */
+/** Montre la vue de l'étape : la leçon de la visite (toujours ouverte dans le store), Découvrir ou l'accueil. */
 function show(view: View) {
   const app = useApp.getState();
   if (app.view === view) return;
@@ -66,8 +58,6 @@ function show(view: View) {
   if (view === "discover" && useSearch.getState().query) useSearch.getState().clear();
   app.go(view);
 }
-
-const chapters = () => [t("La page", "The page"), t("L'IA locale", "Local AI"), t("Apprendre", "Learning"), t("Ensuite", "What's next")];
 
 interface Box {
   x: number;
@@ -86,7 +76,7 @@ function pickWord(page: Element): HTMLElement | null {
   const words = [...page.querySelectorAll<HTMLElement>(".w.s0")].filter(visible);
   const text = (w: HTMLElement) => w.textContent ?? "";
   const long = (w: HTMLElement) => text(w).length >= 4;
-  const common = (w: HTMLElement) => long(w) && text(w)[0] === text(w)[0].toLowerCase();
+  const common = (w: HTMLElement) => /^\p{L}{4,}$/u.test(text(w)) && text(w)[0] === text(w)[0].toLowerCase();
   return words.find(common) ?? words.find(long) ?? words[0] ?? null;
 }
 
@@ -288,13 +278,14 @@ function TourLayer({ step }: { step: number }) {
   const pad = s.pad ?? 8;
   const hole = lit && rect ? { x: rect.x - pad, y: rect.y - pad, w: rect.w + 2 * pad, h: rect.h + 2 * pad } : null;
   const centered = !hole;
-  const cw = Math.min(centered && s.scene ? 600 : 352, vp.w - 32);
+  const last = step === STEPS.length - 1;
+  const cw = Math.min(centered && s.scene ? 560 : 336, vp.w - 32);
   const pos = hole ? placeCard(hole, vp.w, vp.h, cw, ch, s.side ?? ["right"]) : { x: (vp.w - cw) / 2, y: Math.max(16, (vp.h - ch) / 2) };
   const open = (s.pass || s.wait) && hole;
-  const spring = still ? { duration: 0 } : { type: "spring" as const, stiffness: 190, damping: 28 };
+  const glide = { duration: still ? 0 : 0.42, ease: EASE };
 
   return (
-    <motion.div className="tour" initial={{ opacity: 0 }} animate={{ opacity: shown ? 1 : 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
+    <motion.div className="tour" initial={{ opacity: 0 }} animate={{ opacity: shown ? 1 : 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.24 }}>
       {/* la lumière : un trou dans le voile, qui glisse d'un élément à l'autre */}
       <motion.div
         className={`tour-hole ${waiting ? "wait" : ""}`}
@@ -304,11 +295,11 @@ function TourLayer({ step }: { step: number }) {
             ? { x: hole.x, y: hole.y, width: hole.w, height: hole.h, borderRadius: s.radius ?? 14 }
             : { x: vp.w / 2, y: vp.h / 2, width: 0, height: 0, borderRadius: 40 }
         }
-        transition={spring}
+        transition={glide}
       >
         <span className={`tour-ring ${hole ? "on" : ""}`} />
       </motion.div>
-      <motion.div className="tour-dim" animate={{ opacity: centered && shown ? 1 : 0 }} transition={{ duration: 0.5 }} />
+      <motion.div className="tour-dim" animate={{ opacity: centered && shown ? 1 : 0 }} transition={{ duration: 0.24 }} />
 
       {/* ce qui n'est pas éclairé ne se touche pas */}
       {open ? (
@@ -332,48 +323,33 @@ function TourLayer({ step }: { step: number }) {
             aria-modal="true"
             aria-label={t("Visite guidée", "Guided tour")}
             style={{ left: pos.x, top: pos.y, width: cw }}
-            initial={still ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.97, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={still ? { opacity: 0 } : { opacity: 0, scale: 0.98, filter: "blur(4px)" }}
-            transition={{ duration: 0.38, ease: EASE, delay: step === 0 ? 0.5 : 0.14 }}
+            initial={still ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24, ease: EASE, delay: step === 0 ? 0.4 : 0.1 }}
           >
-            <Progress step={step} />
-            {centered && s.scene === "model" && <SceneModel still={still} />}
             {centered && s.scene === "why" && <SceneWhy still={still} />}
-            {centered && s.scene === "end" && <SceneEnd still={still} />}
             <StepText step={s} found={status === "ok"} />
             <div className="tour-foot">
-              {s.id === "end" ? (
-                <span />
-              ) : (
+              <span className="tour-panes" role="img" aria-label={t(`Étape ${step + 1} sur ${STEPS.length}`, `Step ${step + 1} of ${STEPS.length}`)}>
+                {STEPS.map((_, i) => (
+                  <i key={i} className={i <= step ? "on" : ""} />
+                ))}
+              </span>
+              {!last && (
                 <button className="tour-skip" onClick={quit}>
-                  {t("Passer la visite", "Skip the tour")}
+                  {t("Quitter", "Quit")}
                 </button>
               )}
-              <span className="tour-foot-actions">
-                {step > 0 && (
-                  <button className="btn sm ghost" onClick={() => go(step - 1)}>
-                    {t("Retour", "Back")}
-                  </button>
-                )}
-                {waiting ? (
-                  <button className="btn sm soft" onClick={() => go(step + 1)}>
-                    {t("Passer", "Skip")}
-                  </button>
-                ) : (
-                  <button className="btn sm primary glow" onClick={() => go(step + 1)} autoFocus>
-                    {s.id === "end" ? (
-                      <>
-                        {t("Commencer à lire", "Start reading")} <Icon name="book" size={14} />
-                      </>
-                    ) : (
-                      <>
-                        {t("Suivant", "Next")} <Icon name="forward" size={14} stroke={2} />
-                      </>
-                    )}
-                  </button>
-                )}
-              </span>
+              {waiting ? (
+                <button className="btn sm soft" onClick={() => go(step + 1)}>
+                  {t("Passer", "Skip")}
+                </button>
+              ) : (
+                <button className="btn sm primary" onClick={() => go(step + 1)} autoFocus>
+                  {last ? t("Commencer à lire", "Start reading") : t("Suivant", "Next")}
+                </button>
+              )}
             </div>
           </motion.div>
         )}
@@ -382,316 +358,77 @@ function TourLayer({ step }: { step: number }) {
   );
 }
 
-/** Avancement : quatre chapitres, une graine de lumière par étape. */
-function Progress({ step }: { step: number }) {
-  const s = STEPS[step];
-  return (
-    <div className="tour-progress">
-      <span className="tour-chapter">
-        <span className="num">{s.chapter + 1}</span>
-        {chapters()[s.chapter]}
-      </span>
-      <span className="tour-seeds" aria-label={t(`Étape ${step + 1} sur ${STEPS.length}`, `Step ${step + 1} of ${STEPS.length}`)}>
-        {chapters().map((_, ci) => (
-          <span key={ci} className="tour-chap">
-            {STEPS.map((x, i) =>
-              x.chapter === ci ? (
-                <i key={i} className={i < step ? "done" : i === step ? "on" : ""}>
-                  {i === step && <motion.b layoutId="tour-seed" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-                </i>
-              ) : null,
-            )}
-          </span>
-        ))}
-      </span>
-    </div>
-  );
-}
-
 /** Titre et texte de chaque étape ; certains disent l'état réel de ce Mac. */
 function StepText({ step, found }: { step: Step; found: boolean }) {
   const { m, ready, dl } = useLlm();
   const download = useApp((s) => s.download);
-  const minutes = count(Number(useApp((s) => s.settings.daily_goal)) || 10, "minute", "minutes", "minute", "minutes");
+  const goal = Number(useApp((s) => s.settings.daily_goal)) || 10;
   const name = m?.name ?? "Qwen3.5";
 
-  const modelState: ReactNode = ready ? (
-    <span className="tour-state ok">
-      <i className="tour-dot" /> {t(`${name} est prêt sur ce Mac.`, `${name} is ready on this Mac.`)}
-    </span>
-  ) : dl ? (
-    <span className="tour-state busy">
-      <span className="tour-state-line">
-        <i className="tour-dot" /> {t(`${name} se télécharge`, `${name} is downloading`)}
+  const texts: Record<Step["id"], [string, string]> = {
+    page: [t("La couleur dit ce que vous savez", "Color shows what you know"), ""],
+    word: found
+      ? [t("Touchez ce mot", "Tap this word"), t("Il est bleu : vous ne l'avez jamais rencontré", "It's blue: you've never met it")]
+      : [t("Touchez un mot bleu", "Tap a blue word"), t("Son sens s'affiche à droite", "Its meaning appears on the right")],
+    panel: [
+      t("Son sens dans cette phrase", "Its meaning in this sentence"),
+      ready || !m
+        ? t("Le dictionnaire, puis l'IA. Pour une expression, glissez sur plusieurs mots.", "The dictionary, then the AI. For a phrase, drag across several words.")
+        : t("Le dictionnaire répond déjà, l'IA suivra quand son modèle sera là. Pour une expression, glissez sur plusieurs mots.", "The dictionary already answers, the AI follows once its model is here. For a phrase, drag across several words."),
+    ],
+    why: [t("Le dictionnaire donne tous les sens, l'IA choisit le bon", "The dictionary gives every meaning, the AI picks the right one"), t("Elle travaille sur ce Mac, sans Internet.", "It works on this Mac, offline.")],
+    status: [t("Où en êtes-vous avec ce mot ?", "How well do you know this word?"), t("De 1 à 3, vous l'apprenez. Connu, sa fenêtre s'allume.", "From 1 to 3, you're learning it. Known, its window lights up.")],
+    finish: [t("Terminez la page", "Finish the page"), t("Les mots bleus restants deviennent connus : vous les avez compris sans aide.", "The remaining blue words become known: you understood them without help.")],
+    player: [t("Écoutez en lisant", "Listen as you read"), t("La lanterne suit chaque mot prononcé", "The lantern follows every spoken word")],
+    display: [t("Votre page", "Your page"), t("Police, taille, couleur, et la place du panneau du mot", "Font, size, color, and where the word panel sits")],
+    chat: [t("Une question sur le texte ?", "A question about the text?"), t("Demandez-la ici. Écrivez dans la langue, vos fautes sont corrigées.", "Ask it here. Write in the language, your mistakes are corrected.")],
+    discover: [t("Trouvez votre prochaine leçon", "Find your next lesson"), t("Vidéos, chansons, podcasts et articles à votre niveau. Cherchez, ou collez un lien.", "Videos, songs, podcasts and articles at your level. Search, or paste a link.")],
+    import: [t("Ou apportez la vôtre", "Or bring your own"), t("Un livre, un PDF, un fichier audio, une vidéo. Déposer un fichier dans la fenêtre suffit.", "A book, a PDF, an audio file, a video. Dropping a file on the window is enough.")],
+    town: [t("Votre ville", "Your town"), t(`Chaque mot connu allume une fenêtre. ${goal} minutes de lecture par jour allument le phare.`, `Every known word lights a window. ${goal} minutes of reading a day light the lighthouse.`)],
+  };
+  const [title, body] = texts[step.id];
+
+  const modelState: ReactNode = ready || !m ? null : dl ? (
+    <div className="tour-model">
+      <span>
+        {t(`${name} arrive`, `${name} is on its way`)}
         <span className="num">
           {formatBytes(dl.received)} / {formatBytes(dl.total)}
         </span>
       </span>
-      <span className="bar live">
+      <div className="bar">
         <i style={{ width: `${(dl.received / Math.max(1, dl.total)) * 100}%` }} />
-      </span>
-    </span>
-  ) : m ? (
-    <span className="tour-state">
-      <span className="tour-state-line">
-        <i className="tour-dot" /> {t("Pas encore de modèle sur ce Mac.", "No model on this Mac yet.")}
-      </span>
-      <button className="btn sm primary glow" onClick={() => void download(m.id)}>
-        <Icon name="download" size={13} /> {t(`Télécharger ${name} (${formatBytes(m.size)})`, `Download ${name} (${formatBytes(m.size)})`)}
-      </button>
-    </span>
-  ) : null;
+      </div>
+    </div>
+  ) : (
+    <button className="btn sm soft" onClick={() => void download(m.id)}>
+      {t(`Télécharger ${name} (${formatBytes(m.size)})`, `Download ${name} (${formatBytes(m.size)})`)}
+    </button>
+  );
 
-  let title = "";
-  let body: ReactNode = null;
-  switch (step.id) {
-    case "page":
-      title = t("Votre première leçon", "Your first lesson");
-      body = (
-        <>
-          <p>
-            {t(
-              "Chaque mot porte une couleur. Plus vous lisez, plus la page s'éclaire : les mots bleus deviennent ambrés, puis sans couleur.",
-              "Every word wears a color. The more you read, the brighter the page gets: blue words turn amber, then plain.",
-            )}
-          </p>
-          <span className="tour-legend">
-            <span>
-              <i className="sw s0" /> {t("Nouveau", "New")}
-            </span>
-            <span>
-              <i className="sw s1" /> {t("En apprentissage", "Learning")}
-            </span>
-            <span>
-              <i className="sw s4" /> {t("Connu", "Known")}
-            </span>
-          </span>
-        </>
-      );
-      break;
-    case "display":
-      title = t("La page à votre goût", "The page, your way");
-      body = (
-        <p>
-          {t(
-            "« Aa » règle la police, la taille, l'interligne et la couleur de la page, de Papier à Nuit, et place le panneau du mot à droite ou en carte au-dessus du mot touché. Le texte tient dans l'écran : on tourne la page avec les flèches ou deux doigts sur le trackpad.",
-            "“Aa” sets the font, size, line spacing and page color, from Paper to Night, and puts the word panel on the right or on a card above the word you tap. The text fits on the screen: turn the page with the arrows or two fingers on the trackpad.",
-          )}
-        </p>
-      );
-      break;
-    case "word":
-      title = t("Touchez ce mot", "Tap this word");
-      body = found ? (
-        <>
-          <p>{t("Un mot bleu est un mot que vous n'avez jamais rencontré. Touchez celui qui brille.", "A blue word is one you've never met. Tap the one that's glowing.")}</p>
-          <span className="tour-tap">
-            <i className="tour-dot" /> {t("Touchez le mot éclairé", "Tap the glowing word")}
-          </span>
-        </>
-      ) : (
-        <p>{t("Dans une leçon, touchez n'importe quel mot bleu : son sens s'affiche à droite.", "In a lesson, tap any blue word: its meaning appears on the right.")}</p>
-      );
-      break;
-    case "panel":
-      title = t("Son sens, dans cette phrase", "Its meaning, in this sentence");
-      body = (
-        <>
-          <p>
-            {t(
-              "Le dictionnaire hors ligne donne la forme du mot et tous ses sens. Puis l'IA lit la phrase entière et choisit le sens juste, ici, maintenant. Pour une expression, glissez sur plusieurs mots.",
-              "The offline dictionary gives the word's form and all its meanings. Then the AI reads the whole sentence and picks the right meaning, here and now. For a phrase, drag across several words.",
-            )}
-          </p>
-          {!ready && (
-            <p className="tour-note">
-              {dl
-                ? t("Le sens en contexte apparaîtra dès que le modèle aura fini de se télécharger.", "The meaning in context will appear as soon as the model has finished downloading.")
-                : t("Pour cela, il faut un modèle d'IA. Voyons ce que c'est.", "For that, you need an AI model. Let's see what that is.")}
-            </p>
-          )}
-        </>
-      );
-      break;
-    case "model":
-      title = t("Qu'est-ce qu'un modèle ?", "What is a model?");
-      body = (
-        <>
-          <p>
-            {t(
-              "C'est le « cerveau » de l'IA : un gros fichier qui a lu des milliards de phrases, dans des dizaines de langues, et en a tiré le sens des mots. Lumen le télécharge une fois ; ensuite, il travaille ici, même sans Internet. Ce que vous lisez ne quitte jamais votre Mac.",
-              "It's the AI's “brain”: a big file that has read billions of sentences in dozens of languages and learned what words mean. Lumen downloads it once; after that, it works right here, even offline. What you read never leaves your Mac.",
-            )}
-          </p>
-          {modelState}
-        </>
-      );
-      break;
-    case "why":
-      title = t("Pourquoi c'est important", "Why it matters");
-      body = (
-        <p>
-          {t(
-            "Un mot a souvent plusieurs sens. Le dictionnaire les donne tous ; le modèle lit la phrase et choisit le bon. Plus il est grand (Léger, Équilibré, Maximum), plus il saisit les nuances, mais plus il pèse. Réglages › IA permet d'en changer à tout moment, ou de confier ce travail à une IA en ligne, avec votre propre clé.",
-            "A word often has several meanings. The dictionary gives them all; the model reads the sentence and picks the right one. The bigger it is (Light, Balanced, Maximum), the more nuance it catches, but the more it weighs. In Settings › AI you can switch at any time, or hand this work to an online AI, with your own key.",
-          )}
-        </p>
-      );
-      break;
-    case "chat":
-      title = t("Un professeur, toujours là", "A teacher, always there");
-      body = (
-        <p>
-          {t(
-            "Le même modèle répond à vos questions dans l'onglet Chat : grammaire, exemples, nuances, sur la leçon que vous lisez. Écrivez-lui dans la langue que vous apprenez : il vous répond de même et corrige vos fautes. Raccourci : la touche C.",
-            "The same model answers your questions in the Chat tab: grammar, examples, nuances, about the lesson you're reading. Write to it in the language you're learning: it answers in kind and corrects your mistakes. Shortcut: the C key.",
-          )}
-        </p>
-      );
-      break;
-    case "status":
-      title = t("Où en êtes-vous avec ce mot ?", "Where are you with this word?");
-      body = (
-        <p>
-          {t(
-            "1, 2, 3 : vous l'apprenez, sa couleur pâlit à mesure. ✓ : vous le connaissez. Essayez, ou laissez faire la page.",
-            "1, 2, 3: you're learning it, and its color fades as you go. ✓: you know it. Give it a try, or let the page do it.",
-          )}
-        </p>
-      );
-      break;
-    case "finish":
-      title = t("Terminez la page", "Finish the page");
-      body = (
-        <p>
-          {t(
-            "Les mots bleus que vous n'avez pas touchés, vous les avez compris : ils rejoignent vos mots connus. C'est ainsi que votre vocabulaire grandit, page après page.",
-            "The blue words you didn't tap, you understood: they join your known words. That's how your vocabulary grows, page after page.",
-          )}
-        </p>
-      );
-      break;
-    case "player":
-      title = t("Écoutez, la lanterne suit", "Listen, the lantern follows");
-      body = (
-        <p>
-          {t(
-            "Touchez ▶ : la page se lit à voix haute et un halo glisse sur chaque mot prononcé. « Créer l'audio » la fait dire par une voix naturelle ; avec un podcast ou une vidéo, la lanterne suit leur propre voix. Le bouton à droite des vitesses garde la page où vous lisez pendant que la lecture continue.",
-            "Tap ▶: the page is read aloud and a halo glides over each spoken word. “Create audio” has a natural voice read it; with a podcast or a video, the lantern follows their own voice. The button to the right of the speeds keeps the page where you're reading while playback goes on.",
-          )}
-        </p>
-      );
-      break;
-    case "discover":
-      title = t("Des leçons venues d'ailleurs", "Lessons from out there");
-      body = (
-        <p>
-          {t(
-            "Chaque jour, Découvrir rassemble des vidéos, des podcasts, des chansons et des articles récents dans la langue que vous apprenez, rangés de A1 à C1. Votre niveau est estimé d'après vos mots connus ; changez-le d'un geste.",
-            "Every day, Discover gathers recent videos, podcasts, songs and articles in the language you're learning, sorted from A1 to C1. Your level is estimated from your known words; change it in one tap.",
-          )}
-        </p>
-      );
-      break;
-    case "search":
-      title = t("Cherchez, ou collez un lien", "Search, or paste a link");
-      body = (
-        <p>
-          {t(
-            "Une vidéo YouTube, une chanson avec ses paroles, un podcast, un article : cherchez, regardez l'aperçu, puis « En faire une leçon ». Elle se prépare pendant que vous continuez d'explorer.",
-            "A YouTube video, a song with its lyrics, a podcast, an article: search, watch the preview, then “Make it a lesson”. It gets ready while you keep exploring.",
-          )}
-        </p>
-      );
-      break;
-    case "import":
-      title = t("Lisez ce qui vous plaît", "Read what you love");
-      body = (
-        <p>
-          {t(
-            "Un livre, un PDF, un texte collé, un fichier audio ou vidéo : Lumen en fait une leçon. Glissez un fichier n'importe où dans la fenêtre. Avec une clé Gemini, Lumen vous écrit même un podcast à votre niveau.",
-            "A book, a PDF, pasted text, an audio or video file: Lumen turns it into a lesson. Drop a file anywhere in the window. With a Gemini key, Lumen even writes you a podcast at your level.",
-          )}
-        </p>
-      );
-      break;
-    case "progress":
-      title = t("Un peu chaque jour", "A little every day");
-      body = (
-        <p>
-          {t(
-            `${minutes} dans une leçon suffisent à tenir l'objectif du jour et à allumer la flamme ; choisissez-le ici. Plus bas : vos mots lus, votre temps d'écoute, vos mots connus et vos records.`,
-            `${minutes} in a lesson are enough to reach the daily goal and light the flame; set it here. Further down: words read, listening time, known words and records.`,
-          )}
-        </p>
-      );
-      break;
-    case "end":
-      title = t("À vous de lire", "Your turn to read");
-      body = (
-        <p>
-          {t(
-            "Touchez les mots inconnus, écoutez, terminez la page. ⌘/ montre tous les raccourcis clavier. La visite se rejoue dans Réglages › À propos ; « Comment marche Lumen ? », sous le panneau du mot, rouvre le petit guide.",
-            "Tap the unknown words, listen, finish the page. ⌘/ shows every keyboard shortcut. You can replay the tour in Settings › About; “How does Lumen work?”, under the word panel, reopens the short guide.",
-          )}
-        </p>
-      );
-      break;
-  }
   return (
     <div className="tour-text">
-      <h3 className="display">{title}</h3>
-      {body}
+      <h3>{title}</h3>
+      {body && <p>{body}</p>}
+      {step.id === "page" && (
+        <ul className="tour-legend">
+          <li>
+            <span className="g-w s0">{t("bleu", "blue")}</span> {t("nouveau", "new")}
+          </li>
+          <li>
+            <span className="g-w s1">{t("jaune", "yellow")}</span> {t("à l'étude", "learning")}
+          </li>
+          <li>
+            <span className="g-w s4">{t("sans couleur", "plain")}</span> {t("connu", "known")}
+          </li>
+        </ul>
+      )}
+      {step.id === "why" && modelState}
     </div>
   );
 }
 
-// ---------- scènes ----------
-
-/** Des phrases de toutes les langues viennent nourrir une lumière, qui s'installe dans le Mac. */
-function SceneModel({ still }: { still: boolean }) {
-  const { m, ready } = useLlm();
-  const words = LANGS.slice(0, 16).map((l) => ({ text: l.hello, code: l.code, rtl: l.rtl }));
-  return (
-    <div className="tour-stage">
-      {!still &&
-        words.map((w, i) => {
-          const a = (i / words.length) * Math.PI * 2 + 0.4;
-          return (
-            <span
-              key={w.code}
-              className="tm-word"
-              lang={w.code}
-              dir={w.rtl ? "rtl" : undefined}
-              style={
-                {
-                  "--dx": `${Math.cos(a) * 230}px`,
-                  "--dy": `${Math.sin(a) * 92}px`,
-                  animationDelay: `${(i * 0.37) % 5.2}s`,
-                } as React.CSSProperties
-              }
-            >
-              {w.text}
-            </span>
-          );
-        })}
-      <div className="tm-mac">
-        <div className="tm-screen">
-          <span className="tm-halo" />
-          <span className={`tm-core ${ready ? "ready" : ""}`} />
-          <span className="tm-offline">
-            <i /> {t("hors ligne", "offline")}
-          </span>
-        </div>
-        <div className="tm-base" />
-      </div>
-      <span className="tm-name">
-        {m?.name ?? "Qwen3.5"}
-        {m ? ` · ${formatBytes(m.size)}` : ""}
-      </span>
-    </div>
-  );
-}
+// ---------- la scène ----------
 
 interface Why {
   text: string;
@@ -756,7 +493,7 @@ const WHY: Partial<Record<LangCode, Why>> = {
 
 /** Le dictionnaire donne tous les sens ; le modèle lit la phrase et choisit le bon. */
 function SceneWhy({ still }: { still: boolean }) {
-  const lang = useApp((s) => s.lang)();
+  const lang = useLang();
   const code: LangCode = WHY[lang] ? lang : "it";
   const w = WHY[code]!;
   const senses = isEn() ? w.senses.en : w.senses.fr;
@@ -785,7 +522,7 @@ function SceneWhy({ still }: { still: boolean }) {
       </p>
       <div className="tw-cols">
         <div className={`tw-col ${phase >= 1 ? "on" : ""}`}>
-          <span className="eyebrow">{t("Le dictionnaire", "The dictionary")}</span>
+          <span className="tw-label">{t("Le dictionnaire", "The dictionary")}</span>
           <ol>
             {senses.map((x, i) => (
               <motion.li
@@ -803,36 +540,10 @@ function SceneWhy({ still }: { still: boolean }) {
           </ol>
         </div>
         <div className={`tw-col ai ${phase >= 2 ? "on" : ""}`}>
-          <span className="eyebrow">
-            <Icon name="sparkle" size={11} /> {t("Le modèle, dans cette phrase", "The model, in this sentence")}
-          </span>
+          <span className="tw-label">{t("L'IA, dans cette phrase", "The AI, in this sentence")}</span>
           <span className={`tw-ctx ${phase === 2 && typed < ctx.length ? "typing" : ""}`}>{ctx.slice(0, typed) || " "}</span>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** La lumière se lève : la visite est finie, la lecture commence. */
-function SceneEnd({ still }: { still: boolean }) {
-  const known = useApp((s) => s.knownCount);
-  return (
-    <div className="tour-stage end">
-      <motion.div
-        className="news-sun"
-        initial={still ? false : { y: 80, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 1.6, ease: EASE }}
-      >
-        <span className="news-rays" />
-        <span className="news-halo" />
-        <span className="news-core" />
-      </motion.div>
-      <div className="news-horizon" />
-      {Array.from({ length: 16 }).map((_, i) => (
-        <i key={i} className="news-mote" style={{ left: `${(i * 41 + 7) % 100}%`, animationDelay: `${(i * 0.6) % 6}s`, animationDuration: `${6 + (i % 5)}s` }} />
-      ))}
-      {known > 0 && <span className="te-known num">{count(known, "mot connu", "mots connus", "known word", "known words")}</span>}
     </div>
   );
 }

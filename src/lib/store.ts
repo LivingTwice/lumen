@@ -1,11 +1,12 @@
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { api, errorText } from "./api";
 import { formatNumber as fmtNumber, locale, setUiLang, systemUiLang, t, type UiLang } from "./i18n";
 import type { AppInfo, DiscoverItem, DownloadEvent, LangCode, ModelRow, Streak } from "./types";
 import { LOOK_DEFAULTS } from "./reading";
 import { STARTERS, starterCollection } from "./langs";
 
-export type View = "library" | "discover" | "playlists" | "reader" | "chat" | "vocab" | "progress" | "settings";
+export type View = "home" | "library" | "discover" | "playlists" | "reader" | "chat" | "vocab" | "progress" | "review" | "settings";
 
 /** Catégories des Réglages, chacune sur sa propre page. */
 export type SettingsTab = "profile" | "general" | "langs" | "reading" | "voice" | "discover" | "podcasts" | "ai" | "videos" | "backup" | "storage" | "lingq" | "about";
@@ -37,10 +38,11 @@ export const DEFAULTS: Record<string, string> = {
   auto_sentence: "1",
   // le mot touché ou le passage surligné se fait entendre (seulement leçon en pause)
   auto_pronounce: "1",
+  // la traduction enregistrée d'un mot à l'étude s'affiche au survol
+  hover_tip: "1",
   finish_marks_known: "1",
   // la page tourne quand l'audio ou la voix passe à la suivante ("0" : elle reste où l'on lit)
   auto_turn: "1",
-  reader_sidebar: "1",
   // la vidéo d'une leçon vidéo au-dessus du texte ("0" : fermée, le son continue)
   video_show: "1",
   // bibliothèque : « large » (grandes cartes), « small » (petites cartes) ou « list » (liste du
@@ -104,6 +106,10 @@ interface AppStore {
   info: AppInfo | null;
   settings: Record<string, string>;
   view: View;
+  /** palette de commandes (⌘K) ouverte */
+  palette: boolean;
+  /** mot à montrer en ouvrant la vue Mots (fenêtre touchée dans la ville, palette) */
+  wordFocus: string | null;
   lessonId: number | null;
   /** playlist affichée dans la vue Playlists (null : toutes les playlists) */
   playlistId: number | null;
@@ -156,6 +162,11 @@ interface AppStore {
   lang(): LangCode;
   langs(): LangCode[];
   go(view: View): void;
+  setPalette(open: boolean): void;
+  /** ouvre la vue Mots sur un mot précis */
+  openWord(term: string): void;
+  /** passe à une autre langue étudiée (la leçon ou la conversation ouverte laisse la place) */
+  switchLang(code: LangCode): Promise<void>;
   openPlaylist(id: number | null): void;
   /** ouvre une leçon ; dans une playlist, la leçon suivante s'enchaîne à la fin */
   openLesson(id: number, opts?: { playlist?: number; autoplay?: boolean }): void;
@@ -193,7 +204,9 @@ export const useApp = create<AppStore>((set, get) => ({
   ready: false,
   info: null,
   settings: { ...DEFAULTS },
-  view: "library",
+  view: "home",
+  palette: false,
+  wordFocus: null,
   lessonId: null,
   playlistId: null,
   queue: null,
@@ -322,6 +335,25 @@ export const useApp = create<AppStore>((set, get) => ({
 
   go(view) {
     set({ view });
+  },
+
+  setPalette(open) {
+    set({ palette: open });
+  },
+
+  openWord(term) {
+    set({ view: "vocab", wordFocus: term });
+  },
+
+  async switchLang(code) {
+    if (code === get().lang()) return;
+    // on quitte la leçon ou la révision avant : elles sont d'une seule langue ; les autres pages suivent
+    const v = get().view;
+    set({ view: v === "reader" || v === "review" ? "home" : v, playlistId: null });
+    await get().setSetting("lang", code);
+    const langs = get().langs();
+    if (!langs.includes(code)) await get().setSetting("langs", [...langs, code].join(","));
+    await get().refreshKnown();
   },
 
   openPlaylist(id) {
@@ -489,4 +521,18 @@ export function formatDuration(secs: number): string {
   const m = Math.floor((s % 3600) / 60);
   const r = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+}
+
+/**
+ * Langue étudiée, suivie : le composant se redessine quand elle change.
+ * (`useApp((s) => s.lang)()` ne lisait qu'une fonction, toujours la même : la vue
+ * gardait l'ancienne langue jusqu'à ce qu'autre chose la redessine.)
+ */
+export function useLang(): LangCode {
+  return useApp((s) => s.lang());
+}
+
+/** Langues étudiées, suivies de même. */
+export function useLangs(): LangCode[] {
+  return useApp(useShallow((s) => s.langs()));
 }

@@ -23,10 +23,10 @@ export function UpdateCard() {
       {visible && (
         <motion.div
           className="update-card"
-          initial={{ opacity: 0, y: 12, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 8 }}
-          transition={{ type: "spring", stiffness: 300, damping: 26 }}
+          transition={{ duration: 0.3 }}
         >
           <div className="update-head">
             <span className="update-dot" />
@@ -46,21 +46,21 @@ export function UpdateCard() {
             </ul>
           )}
           {phase === "available" && (
-            <button className="btn sm primary glow" onClick={install}>
-              <Icon name="download" size={14} /> {t("Mettre à jour", "Update")}
+            <button className="btn sm primary" onClick={install}>
+              {t("Mettre à jour", "Update")}
             </button>
           )}
           {phase === "downloading" && (
-            <div className="bar live">
+            <div className="bar">
               <i style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
           )}
           {phase === "ready" && (
-            <button className="btn sm primary glow" onClick={restart}>
+            <button className="btn sm primary" onClick={restart}>
               {t("Redémarrer Lumen", "Restart Lumen")}
             </button>
           )}
-          {error && phase !== "available" && <span className="muted" style={{ fontSize: 11.5 }}>{error}</span>}
+          {error && phase !== "available" && <span className="muted">{error}</span>}
         </motion.div>
       )}
     </AnimatePresence>

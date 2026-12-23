@@ -8,11 +8,11 @@ import { inLang, langInfo } from "./langs";
 import { useApp } from "./store";
 import type { ChatEffort, ChatMessage, ChatSummary, ChatThread, LangCode } from "./types";
 
-export function efforts(): { value: ChatEffort; label: string; hint: string }[] {
+export function efforts(): { value: ChatEffort; label: string }[] {
   return [
-    { value: "low", label: t("Rapide", "Quick"), hint: t("Une courte réflexion, pour vérifier une intuition", "A short reflection, to check a hunch") },
-    { value: "medium", label: t("Équilibré", "Balanced"), hint: t("Le bon compromis entre justesse et rapidité", "The right balance between accuracy and speed") },
-    { value: "high", label: t("Approfondi", "Thorough"), hint: t("La réflexion la plus longue, pour les questions difficiles", "The longest reflection, for difficult questions") },
+    { value: "low", label: t("Rapide", "Quick") },
+    { value: "medium", label: t("Équilibré", "Balanced") },
+    { value: "high", label: t("Approfondi", "Thorough") },
   ];
 }
 
@@ -94,9 +94,9 @@ export function suggestions(lang: LangCode, withLesson: boolean): Suggestion[] {
   const name = langInfo(lang).name;
   if (withLesson)
     return [
-      { text: t("Résume cette leçon en quelques phrases", "Summarize this lesson in a few sentences") },
-      { text: t("Explique-moi les points de grammaire importants du texte", "Explain the important grammar points in the text") },
-      { text: t("Quels mots de cette leçon dois-je retenir en priorité ?", "Which words from this lesson should I learn first?") },
+      { text: t("Résume cette leçon", "Summarize this lesson") },
+      { text: t("Explique-moi la grammaire du texte", "Explain the grammar in the text") },
+      { text: t("Quels mots retenir en priorité ?", "Which words should I learn first?") },
       { text: t(`Pose-moi trois questions ${inLang(lang)} sur le texte`, `Ask me three questions ${inLang(lang)} about the text`) },
     ];
   return [

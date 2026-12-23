@@ -1,7 +1,7 @@
 {
   "name": "lumen",
   "private": true,
-  "version": "1.5.0",
+  "version": "2.0.0",
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geologica": "^5.3.1",
     "@fontsource-variable/literata": "^5.3.0",
     "@fontsource-variable/newsreader": "^5.3.0",
     "@mozilla/readability": "^0.6.0",

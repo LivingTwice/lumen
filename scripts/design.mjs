@@ -1,12 +1,15 @@
 // Rend les visuels de design/ et les installe dans l'app :
-//   design/icon.mjs (illustration icon-source.png) → icon.svg, icon-small.svg → design/icon-1024.png → src-tauri/icons/ (toutes les tailles)
+//   design/icon.mjs → design/icon*.svg → design/icon-1024.png, src-tauri/icons/ (Mac et Windows)
+//     et src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/ (iPhone et iPad)
 //   design/dmg-background.html → src-tauri/dmg/background.png (2x, 144 dpi : net sur un écran Retina)
 //   design/nsis-sidebar.html, nsis-header.html → src-tauri/nsis/*.bmp (images de l'installateur Windows)
+// La ville de ces images est celle de l'app : src/lib/town.ts, débarrassé de ses types (design/town.js, le temps du rendu).
 // Rendu par un Chromium sans fenêtre : celui de Playwright s'il est installé, sinon Google Chrome.
 //   node scripts/design.mjs        tout
 //   node scripts/design.mjs nsis   seulement les images de l'installateur Windows
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -15,6 +18,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const design = join(root, "design");
 const icons = join(root, "src-tauri", "icons");
 const tmp = mkdtempSync(join(tmpdir(), "lumen-design-"));
+const townJs = join(design, "town.js");
+writeFileSync(townJs, stripTypeScriptTypes(readFileSync(join(root, "src", "lib", "town.ts"), "utf8")).replace(/^export /gm, ""));
+const done = () => {
+  rmSync(tmp, { recursive: true, force: true });
+  rmSync(townJs, { force: true });
+};
 
 function chromium() {
   const pw = join(homedir(), "Library/Caches/ms-playwright");
@@ -108,8 +117,9 @@ async function installerImages() {
 }
 
 if (process.argv[2] === "nsis") {
+  execFileSync(process.execPath, [join(design, "icon.mjs")]);
   await installerImages();
-  rmSync(tmp, { recursive: true, force: true });
+  done();
   process.exit(0);
 }
 
@@ -117,30 +127,63 @@ if (process.argv[2] === "nsis") {
 console.log("› Icône");
 execFileSync(process.execPath, [join(design, "icon.mjs")]);
 const big = join(design, "icon-1024.png");
-const small = join(tmp, "icon-small-1024.png");
-await render(join(design, "icon.svg"), big, 1024, 1024);
-await render(join(design, "icon-small.svg"), small, 1024, 1024);
+const drawn = (name) => join(tmp, `${name}.png`);
+await Promise.all([
+  render(join(design, "icon.svg"), big, 1024, 1024),
+  ...["icon-small", "icon-windows", "icon-windows-small", "icon-ios", "icon-ios-small"].map((n) => render(join(design, `${n}.svg`), drawn(n), 1024, 1024)),
+]);
+const sized = (from, px, to) => {
+  sips("-z", px, px, from, "--out", to);
+  return to;
+};
 
-// toutes les tailles par Tauri (PNG, ICO, ICNS) à part, puis seulement les fichiers que l'app utilise déjà
-const out = join(tmp, "icons");
-execFileSync("npx", ["tauri", "icon", big, "-o", out], { cwd: root, stdio: "ignore" });
+// Windows : ICO de PNG, la fenêtre seule jusqu'à 32 px ; les tuiles gardent leurs noms
+const ico = [16, 20, 24, 32, 40, 48, 64, 128, 256].map((px) => [px, readFileSync(sized(drawn(px <= 32 ? "icon-windows-small" : "icon-windows"), px, join(tmp, `ico-${px}.png`)))]);
+const head = Buffer.alloc(6 + 16 * ico.length);
+head.writeUInt16LE(1, 2);
+head.writeUInt16LE(ico.length, 4);
+let at = head.length;
+ico.forEach(([px, png], i) => {
+  const e = 6 + 16 * i;
+  head[e] = head[e + 1] = px % 256;
+  head.writeUInt16LE(1, e + 4);
+  head.writeUInt16LE(32, e + 6);
+  head.writeUInt32LE(png.length, e + 8);
+  head.writeUInt32LE(at, e + 12);
+  at += png.length;
+});
+writeFileSync(join(icons, "icon.ico"), Buffer.concat([head, ...ico.map(([, png]) => png)]));
 for (const f of readdirSync(icons)) {
-  const src = join(out, f);
-  if (existsSync(src) && statSync(src).isFile()) copyFileSync(src, join(icons, f));
+  const px = f === "StoreLogo.png" ? 50 : Number(f.match(/^Square(\d+)x/)?.[1] ?? 0);
+  if (px) sized(drawn(px <= 32 ? "icon-windows-small" : "icon-windows"), px, join(icons, f));
 }
 
-// icns refait à la main : la version simplifiée pour 16 et 32 px, plus lisible que la réduction de la grande
+// Mac : ICNS, la fenêtre seule pour 16 et 32 px, plus lisible que la réduction de la grande
 const set = join(tmp, "Lumen.iconset");
 mkdirSync(set);
-for (const s of [16, 32, 128, 256, 512]) {
-  for (const k of [1, 2]) {
-    const px = s * k;
-    sips("-z", px, px, px <= 32 ? small : big, "--out", join(set, `icon_${s}x${s}${k === 2 ? "@2x" : ""}.png`));
-  }
-}
+for (const s of [16, 32, 128, 256, 512]) for (const k of [1, 2]) sized(s * k <= 32 ? drawn("icon-small") : big, s * k, join(set, `icon_${s}x${s}${k === 2 ? "@2x" : ""}.png`));
 execFileSync("iconutil", ["-c", "icns", set, "-o", join(icons, "icon.icns")]);
-sips("-z", 32, 32, small, "--out", join(icons, "32x32.png"));
+sized(drawn("icon-small"), 32, join(icons, "32x32.png"));
+for (const [f, px] of [["64x64.png", 64], ["128x128.png", 128], ["128x128@2x.png", 256], ["icon.png", 512]]) sized(big, px, join(icons, f));
 console.log("✓ src-tauri/icons/");
+
+// iPhone et iPad : sans transparence (Apple la refuse), à bord perdu
+const appicon = join(root, "src-tauri", "gen", "apple", "Assets.xcassets", "AppIcon.appiconset");
+const opaque = (name) => {
+  const flat = join(tmp, `${name}.bmp`);
+  bmp24(drawn(name), flat);
+  sips("-s", "format", "png", flat, "--out", join(tmp, `${name}-opaque.png`));
+  return join(tmp, `${name}-opaque.png`);
+};
+const phone = opaque("icon-ios");
+const phoneSmall = opaque("icon-ios-small");
+for (const f of readdirSync(appicon)) {
+  const m = f.match(/^AppIcon-([\d.]+)(?:x[\d.]+)?@(\d)x/);
+  if (!m) continue;
+  const px = Math.round(Number(m[1]) * Number(m[2]));
+  sized(Number(m[1]) < 40 ? phoneSmall : phone, px, join(appicon, f));
+}
+console.log("✓ AppIcon.appiconset (iPhone et iPad)");
 
 // ---------- fond du DMG ----------
 console.log("› Fond du DMG");
@@ -152,4 +195,4 @@ console.log("✓ src-tauri/dmg/background.png");
 // ---------- installateur Windows ----------
 await installerImages();
 
-rmSync(tmp, { recursive: true, force: true });
+done();

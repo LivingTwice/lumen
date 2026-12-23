@@ -1,18 +1,17 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { Icon } from "../../components/Icon";
-import { Segmented } from "../../components/ui";
+import { Segmented, Switch } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import { glyphSample, LOOK_DEFAULTS, PAPERS, panelMode, panelOptions, readFont, readFonts, SIZE_MAX, SIZE_MIN, type ReaderLayout } from "../../lib/reading";
 import { useApp } from "../../lib/store";
 
-const RING = { type: "spring", stiffness: 520, damping: 40 } as const;
+const RING = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as const;
 
 /** Mise en page : pages sans défilement (comme LingQ) ou une longue page à faire défiler. */
 export function LayoutPicker({ value, onChange, id }: { value: ReaderLayout; onChange(v: ReaderLayout): void; id: string }) {
   const opts: { v: ReaderLayout; label: string; hint: string }[] = [
-    { v: "pages", label: t("Pages", "Pages"), hint: t("Sans défilement, des flèches pour tourner", "No scrolling, arrows to turn") },
-    { v: "scroll", label: t("Défilement", "Scrolling"), hint: t("Une longue page à faire défiler", "One long page to scroll") },
+    { v: "pages", label: t("Pages", "Pages"), hint: t("Comme un livre", "Like a book") },
+    { v: "scroll", label: t("Défilement", "Scrolling"), hint: t("D'un seul tenant", "All in one go") },
   ];
   return (
     <div className="look-layouts" role="radiogroup" aria-label={t("Mise en page", "Layout")}>
@@ -196,36 +195,36 @@ export function DisplayMenu({ open, onClose, lang }: { open: boolean; onClose():
           initial={{ opacity: 0, y: -8, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -6, scale: 0.97 }}
-          transition={{ type: "spring", stiffness: 520, damping: 36, mass: 0.7 }}
+          transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="look-head">
             <h3>{t("Affichage", "Display")}</h3>
             <AnimatePresence>
               {changed && (
                 <motion.button className="look-reset" onClick={reset} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <Icon name="refresh" size={13} /> {t("Rétablir", "Reset")}
+                  {t("Rétablir", "Reset")}
                 </motion.button>
               )}
             </AnimatePresence>
           </div>
 
           <section>
-            <span className="eyebrow">{t("Mise en page", "Layout")}</span>
+            <span className="label">{t("Mise en page", "Layout")}</span>
             <LayoutPicker id="pop" value={settings.reader_layout === "scroll" ? "scroll" : "pages"} onChange={set("reader_layout")} />
           </section>
 
           <section>
-            <span className="eyebrow">{t("Police", "Font")}</span>
+            <span className="label">{t("Police", "Font")}</span>
             <FontPicker id="pop" lang={lang} value={settings.read_font || "literata"} onChange={set("read_font")} />
           </section>
 
           <section>
-            <span className="eyebrow">{t("Taille", "Size")}</span>
+            <span className="label">{t("Taille", "Size")}</span>
             <SizeControl value={Number(settings.font_size) || 23} onChange={(v) => void setSetting("font_size", String(v))} />
           </section>
 
           <section>
-            <span className="eyebrow">{t("Couleur de la page", "Page color")}</span>
+            <span className="label">{t("Couleur de la page", "Page color")}</span>
             <PaperPicker id="pop" value={settings.read_paper || "auto"} onChange={set("read_paper")} font={readFont(settings.read_font).stack} />
           </section>
 
@@ -250,9 +249,15 @@ export function DisplayMenu({ open, onClose, lang }: { open: boolean; onClose():
                 ]}
               />
             </div>
+            <div className="look-row">
+              <span id="lamp-label" title={t("Le paragraphe lu reste éclairé, le reste s'efface", "The paragraph you're reading stays lit, the rest fades")}>
+                {t("Lampe de lecture", "Reading lamp")}
+              </span>
+              <Switch on={settings.read_lamp === "1"} onChange={(v) => void setSetting("read_lamp", v ? "1" : "0")} label={t("Lampe de lecture", "Reading lamp")} />
+            </div>
             {/* sur iPhone, le mot s'ouvre toujours en carte : pas de choix (mobile.css) */}
             <div className="look-row panel-choice">
-              <span title={t("À droite du texte, ou flottant au-dessus du mot touché. « Auto » le fait flotter quand la fenêtre est étroite.", "On the right of the text, or floating above the word you tap. “Auto” floats it when the window is narrow.")}>
+              <span title={t("« Auto » : flottant quand la fenêtre est étroite", "“Auto”: floating when the window is narrow")}>
                 {t("Panneau", "Panel")}
               </span>
               <Segmented id="pop-wp" value={panelMode(settings.word_panel)} onChange={set("word_panel")} options={panelOptions()} />

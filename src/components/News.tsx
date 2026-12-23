@@ -2,13 +2,13 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo } from "react";
 import { actionLabel, compareVersions, releaseDate, RELEASES, runAction, tx, unseenReleases, versionOf, type Release } from "../lib/changelog";
 import { t } from "../lib/i18n";
-import { useApp } from "../lib/store";
+import { useApp, useLang } from "../lib/store";
 import { Icon } from "./Icon";
+import { Town } from "./Town";
+import { EASE } from "./ui";
 
 /* Nouveautés : après une mise à jour, ce qui a changé depuis la dernière version vue ;
    depuis Réglages › À propos, tout l'historique. */
-
-const EASE = [0.16, 1, 0.3, 1] as const;
 
 /** Ouvre les nouveautés d'elles-mêmes après une mise à jour (jamais pendant l'accueil ou la visite). */
 export function useNewsOnUpdate() {
@@ -39,6 +39,8 @@ export function News() {
   const version = useApp((s) => s.info?.version ?? "");
   const seen = useApp((s) => s.settings.seen_version ?? "");
   const still = !!useReducedMotion();
+  const lang = useLang();
+  const known = useApp((s) => s.knownCount);
 
   // la liste est figée à l'ouverture : fermer (et retenir la version) ne la vide pas pendant la sortie
   const list = useMemo<Release[]>(() => {
@@ -80,67 +82,42 @@ export function News() {
             role="dialog"
             aria-modal="true"
             aria-label={t("Nouveautés de Lumen", "What's new in Lumen")}
-            initial={{ opacity: 0, y: 28, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="news-sky" aria-hidden="true">
-              <motion.div
-                className="news-sun"
-                initial={still ? false : { y: 70, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 1.6, delay: 0.15, ease: EASE }}
-              >
-                <span className="news-rays" />
-                <span className="news-halo" />
-                <span className="news-core" />
-              </motion.div>
-              <div className="news-horizon" />
-              {Array.from({ length: 14 }).map((_, i) => (
-                <i key={i} className="news-mote" style={{ left: `${(i * 37 + 9) % 100}%`, animationDelay: `${(i * 0.7) % 6}s`, animationDuration: `${7 + (i % 5)}s` }} />
-              ))}
+            <div className="news-sky">
+              <Town lang={lang} known={Math.max(known, 300)} beacon />
               <button className="icon-btn news-close" onClick={close} aria-label={t("Fermer", "Close")}>
-                <Icon name="close" size={15} />
+                <Icon name="close" size={16} />
               </button>
             </div>
 
             <div className="news-scroll">
-              <motion.header
-                className="news-head"
-                initial={still ? false : { opacity: 0, y: 12, filter: "blur(8px)" }}
-                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                transition={{ duration: 0.7, delay: 0.35, ease: EASE }}
-              >
-                <span className="eyebrow">{which === "update" && older.length === 0 ? t("Nouveau dans Lumen", "New in Lumen") : t("Nouveautés", "What's new")}</span>
-                <h2 className="display">
-                  <span className="news-version">Lumen {v}</span>
-                  <span className="news-sheen" aria-hidden="true">
-                    Lumen {v}
-                  </span>
-                </h2>
-                <p className="news-title">{tx(head.title)}</p>
-                {releaseDate(head) && <span className="news-date">{releaseDate(head)}</span>}
-              </motion.header>
+              <header className="news-head">
+                <h2>{tx(head.title)}</h2>
+                <span className="news-date">
+                  Lumen {v}
+                  {releaseDate(head) && ` · ${releaseDate(head)}`}
+                </span>
+              </header>
 
               <ul className="news-items">
                 {head.items.map((it, i) => (
                   <motion.li
                     key={i}
                     className="news-item"
-                    initial={still ? false : { opacity: 0, y: 14 }}
+                    initial={still ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.55 + i * 0.08, ease: EASE }}
+                    transition={{ duration: 0.34, delay: 0.12 + i * 0.04, ease: EASE }}
                   >
-                    <span className="news-ic">
-                      <Icon name={it.icon} size={17} />
-                    </span>
                     <span className="news-body">
                       <strong>{tx(it.title)}</strong>
                       <span>{tx(it.body)}</span>
                       {it.action && (
-                        <button className="news-act" onClick={() => act(it.action!)}>
-                          {actionLabel(it.action)} <Icon name="forward" size={12} stroke={2} />
+                        <button className="text-btn" onClick={() => act(it.action!)}>
+                          {actionLabel(it.action)}
                         </button>
                       )}
                     </span>
@@ -149,31 +126,29 @@ export function News() {
               </ul>
 
               {older.map((r) => (
-                <section key={r.version} className="news-older">
-                  <div className="news-older-head">
-                    <strong>Lumen {versionOf(r, version)}</strong>
-                    <span>{tx(r.title)}</span>
-                    {releaseDate(r) && <span className="news-date">{releaseDate(r)}</span>}
-                  </div>
+                <details key={r.version} className="news-older">
+                  <summary>
+                    <strong>{tx(r.title)}</strong>
+                    <span className="news-date">
+                      Lumen {versionOf(r, version)}
+                      {releaseDate(r) && ` · ${releaseDate(r)}`}
+                    </span>
+                  </summary>
                   <ul>
                     {r.items.map((it, i) => (
                       <li key={i}>
-                        <Icon name={it.icon} size={14} />
-                        <span>
-                          <strong>{tx(it.title)}</strong>
-                          <span>{tx(it.body)}</span>
-                        </span>
+                        <strong>{tx(it.title)}</strong>
+                        <span>{tx(it.body)}</span>
                       </li>
                     ))}
                   </ul>
-                </section>
+                </details>
               ))}
             </div>
 
             <div className="news-foot">
-              <span className="news-hint">{t("Retrouvez les nouveautés dans Réglages › À propos.", "Find what's new any time in Settings › About.")}</span>
-              <button className="btn primary glow" onClick={close}>
-                {t("Continuer", "Continue")} <Icon name="forward" size={14} stroke={2} />
+              <button className="btn primary" onClick={close}>
+                {t("Continuer", "Continue")}
               </button>
             </div>
           </motion.div>

@@ -292,6 +292,13 @@ export const useSearch = create<SearchStore>((set, get) => ({
   },
 }));
 
+/** Lance une recherche depuis ailleurs (palette) : Découvrir s'ouvre sur ses résultats. */
+export function searchFor(query: string) {
+  const app = useApp.getState();
+  app.go("discover");
+  useSearch.getState().run(app.lang(), query, "all");
+}
+
 // ---------- recherches récentes (par langue) ----------
 
 const RECENT_MAX = 8;

@@ -1,0 +1,264 @@
+/* ==========================================================================
+   Révision en contexte (views/Review.tsx)
+   ========================================================================== */
+
+.review {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.rv-head {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--titlebar-h);
+  padding: 0 72px;
+}
+.rv-head > .icon-btn {
+  position: absolute;
+  right: 18px;
+}
+:root.win .rv-head > .icon-btn {
+  right: auto;
+  left: 18px;
+}
+/* une fenêtre par mot : elle s'allume quand il est su */
+.rv-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.rv-pane {
+  width: 10px;
+  height: 14px;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--chip-hover);
+  transition: background-color 0.35s ease;
+}
+.rv-pane.now {
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+.rv-pane.low {
+  background: color-mix(in srgb, var(--light-strong) 34%, var(--bg));
+}
+.rv-pane.on {
+  background: var(--light-strong);
+}
+
+.rv-stage {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: grid;
+  align-items: center;
+  padding: 16px 40px;
+}
+.rv-card {
+  width: min(860px, 100%);
+  margin: 0 auto;
+  text-align: center;
+}
+.rv-task {
+  color: var(--muted);
+  font-size: 15px;
+}
+.rv-task em {
+  margin-left: 8px;
+  font-style: normal;
+  color: var(--faint);
+}
+.rv-sentence {
+  margin: 20px 0 0;
+  font-family: var(--font-read);
+  font-size: clamp(26px, 3vw, 40px);
+  line-height: 1.62;
+  letter-spacing: -0.006em;
+  text-wrap: balance;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rv-sentence[data-long] {
+  font-size: clamp(21px, 2vw, 28px);
+  line-height: 1.55;
+}
+.rv-hit {
+  color: inherit;
+  padding: 0 0.16em 0.02em;
+  margin: 0 -0.06em;
+  border-radius: 0.2em;
+  background: var(--w-l3);
+}
+.rv-hit.s1 {
+  background: var(--w-l1);
+}
+.rv-hit.s2 {
+  background: var(--w-l2);
+}
+.rv-hit.found {
+  background: var(--light);
+  color: var(--on-light);
+}
+.rv-gap {
+  display: inline-block;
+  height: 1.06em;
+  margin: 0 0.08em;
+  border-radius: 0.2em;
+  background: var(--chip-hover);
+  vertical-align: -0.2em;
+}
+.rv-input {
+  height: 1.4em;
+  margin: 0 0.08em;
+  padding: 0 0.2em 0.06em;
+  border: 0;
+  border-radius: 0.2em;
+  outline: none;
+  background: var(--chip);
+  box-shadow: inset 0 -2px 0 var(--light-strong);
+  font: inherit;
+  text-align: center;
+}
+.rv-sense {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 28px;
+  font-size: 22px;
+  font-weight: 460;
+  letter-spacing: -0.012em;
+}
+.rv-note {
+  font-size: 15px;
+  font-weight: 380;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.rv-wrong {
+  margin-top: 10px;
+  color: var(--muted);
+}
+.rv-wrong s {
+  color: var(--danger);
+}
+.rv-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.rv-translation {
+  flex-basis: 100%;
+  margin-top: 4px;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.rv-foot {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  height: 148px;
+  padding: 0 24px;
+}
+.rv-answers {
+  display: flex;
+  gap: 10px;
+}
+.rv-answers .btn {
+  min-width: 168px;
+}
+.rv-levels {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.rv-levels .muted {
+  margin-right: 10px;
+}
+.rv-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--t-fast) ease;
+}
+.rv-level:hover,
+.rv-level.on {
+  background: var(--chip);
+}
+
+/* fin de séance */
+.rv-end {
+  overflow-y: auto;
+}
+.rv-town {
+  position: relative;
+  flex-shrink: 0;
+  height: clamp(320px, 52vh, 560px);
+}
+.rv-sum {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 32px 32px 48px;
+  text-align: center;
+}
+.rv-sum h1 {
+  font-size: 40px;
+  font-weight: 440;
+  letter-spacing: -0.026em;
+  font-variant-numeric: tabular-nums;
+}
+.rv-sum > p {
+  margin-top: 6px;
+  font-size: 16px;
+  color: var(--muted);
+}
+.rv-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0 24px;
+  margin: 24px 0 28px;
+  text-align: left;
+}
+.rv-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  font-size: 14px;
+  text-align: left;
+}
+.rv-line strong {
+  font-weight: 500;
+}
+.rv-line span:last-child {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rv-sum .rv-answers {
+  justify-content: center;
+}

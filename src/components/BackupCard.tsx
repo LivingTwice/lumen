@@ -65,14 +65,14 @@ export function BackupCard() {
         <motion.div
           key="offer"
           className="update-card"
-          initial={{ opacity: 0, y: 12, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 8 }}
-          transition={{ type: "spring", stiffness: 300, damping: 26 }}
+          transition={{ duration: 0.3 }}
         >
           <div className="update-head">
             <span className="update-dot" />
-            <strong>{t("Mettez vos progrès à l'abri", "Keep your progress safe")}</strong>
+            <strong>{t("Sauvegarder la progression", "Back up your progress")}</strong>
             <button
               className="icon-btn"
               style={{ width: 24, height: 24, marginLeft: "auto" }}
@@ -82,20 +82,13 @@ export function BackupCard() {
               <Icon name="close" size={12} />
             </button>
           </div>
-          <span className="muted" style={{ fontSize: 11.5, lineHeight: 1.45 }}>
+          <span className="muted" >
             {isIOS && !status?.dir
-              ? t(
-                  "Choisissez le dossier « Lumen » où votre\u00a0Mac sauvegarde (iCloud Drive, Google Drive…) : sa progression arrive ici, et celle de cet appareil y sera à l'abri. Les deux restent ensuite réunies.",
-                  "Choose the “Lumen” folder your\u00a0Mac backs up to (iCloud Drive, Google Drive…): its progress comes here, and this device's progress will be safe there. The two then stay together.",
-                )
-              : t(
-                  `Une copie de vos mots et de vos leçons dans votre ${cloud || "dossier de sauvegarde"}, si ce Mac venait à s'effacer.`,
-                  `A copy of your words and lessons in your ${cloud || "backup folder"}, in case this Mac is ever wiped.`,
-                )}
+              ? t("Choisissez le dossier « Lumen » de votre\u00a0Mac", "Choose your\u00a0Mac's “Lumen” folder")
+              : t(`Vos mots et vos leçons, copiés dans ${cloud || "un dossier"}`, `Your words and lessons, copied to ${cloud || "a folder"}`)}
           </span>
-          <button className="btn sm primary glow" disabled={saving} onClick={() => void activate()}>
-            <Icon name="cloud" size={14} />{" "}
-            {saving ? t("Sauvegarde…", "Backing up…") : isIOS && !status?.dir ? t("Choisir le dossier", "Choose the folder") : t("Activer la sauvegarde", "Turn on backup")}
+          <button className="btn sm primary" disabled={saving} onClick={() => void activate()}>
+            {saving ? t("Sauvegarde…", "Backing up…") : isIOS && !status?.dir ? t("Choisir le dossier", "Choose the folder") : t("Activer", "Turn on")}
           </button>
         </motion.div>
       )}
@@ -105,16 +98,16 @@ export function BackupCard() {
           className="update-card"
           style={{ textAlign: "left", cursor: "pointer" }}
           onClick={openSettings}
-          initial={{ opacity: 0, y: 12, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 8 }}
-          transition={{ type: "spring", stiffness: 300, damping: 26 }}
+          transition={{ duration: 0.3 }}
         >
           <div className="update-head">
             <span className="update-dot warn" />
             <strong>{t("Sauvegarde interrompue", "Backup interrupted")}</strong>
           </div>
-          <span className="muted" style={{ fontSize: 11.5, lineHeight: 1.45 }}>
+          <span className="muted" >
             {status.error}
           </span>
         </motion.button>

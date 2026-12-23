@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { Icon, type IconName } from "../components/Icon";
-import { Orb, Switch } from "../components/ui";
+import { EASE, Mark, Switch } from "../components/ui";
 import { api, errorText, isTauri } from "../lib/api";
 import { isIOS, isWindows } from "../lib/platform";
 import {
@@ -29,7 +29,7 @@ import { formatBytes, formatNumber, useApp } from "../lib/store";
 import type { BackupInfo, BackupPlace, BackupStatus } from "../lib/types";
 import { userFrom } from "../lib/user";
 
-const enter = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
+const enter = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { duration: 0.24, ease: EASE } };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -120,7 +120,7 @@ function BackupRow({ info }: { info: BackupInfo }) {
             <i style={{ width: `${pct}%` }} />
           </div>
         )}
-        {info.newer && <span className="backup-warn">{t("Faite par une version plus récente de Lumen : mettez Lumen à jour pour la restaurer.", "Made by a newer version of Lumen: update Lumen to restore it.")}</span>}
+        {info.newer && <span className="backup-warn">{t("Faite par un Lumen plus récent : mettez celui-ci à jour", "Made by a newer Lumen: update this one")}</span>}
       </div>
       {info.versions.length > 0 && !progress && (
         <select className="select" value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("Version à restaurer", "Version to restore")}>
@@ -167,7 +167,7 @@ const SUGGESTED: { kind: BackupPlace["kind"]; name: string; url: string }[] = [
   { kind: "onedrive", name: "OneDrive", url: "https://www.microsoft.com/microsoft-365/onedrive/download" },
 ];
 
-const TILE = { type: "spring", stiffness: 520, damping: 40 } as const;
+const TILE = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as const;
 
 /** Où va la sauvegarde : iCloud Drive, les autres nuages du Mac, un autre dossier. */
 function PlacePicker({ s, onPick }: { s: BackupStatus; onPick(dir: string): Promise<void> }) {
@@ -210,7 +210,7 @@ function PlacePicker({ s, onPick }: { s: BackupStatus; onPick(dir: string): Prom
     <button key={key} className={`place ${on ? "on" : ""} ${extra}`} onClick={run} aria-pressed={on} title={name}>
       {on && <motion.span layoutId="backup-place" className="look-ring" transition={TILE} />}
       <span className="place-glyph">
-        {busy === key ? <Orb size={16} /> : <Icon name={icon} size={20} />}
+        {busy === key ? <Mark size={16} /> : <Icon name={icon} size={20} />}
       </span>
       <strong>{name}</strong>
       <span className="place-note">{note}</span>
@@ -250,13 +250,10 @@ function PlacePicker({ s, onPick }: { s: BackupStatus; onPick(dir: string): Prom
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             <p>
-              {t(
-                `${missing.name} n'est pas installé sur ce Mac. Installez l'app ${missing.name} et connectez-vous : il apparaîtra ici, prêt à recevoir la sauvegarde. Lumen n'a besoin d'aucun mot de passe.`,
-                `${missing.name} isn't installed on this Mac. Install the ${missing.name} app and sign in: it will show up here, ready to receive the backup. Lumen needs no password.`,
-              )}
+              {t(`Installez l'app ${missing.name} et connectez-vous, elle apparaîtra ici`, `Install the ${missing.name} app and sign in, it will appear here`)}
             </p>
             {isTauri && (
               <button className="btn sm soft" onClick={() => void import("@tauri-apps/plugin-opener").then((o) => o.openUrl(missing.url))}>
@@ -292,16 +289,13 @@ function IosPlace({ s, onPick }: { s: BackupStatus; onPick(dir: string): Promise
   };
   return (
     <div className="ios-place">
-      <span className="place-glyph">{busy ? <Orb size={16} /> : <Icon name="cloud" size={20} />}</span>
+      <span className="place-glyph">{busy ? <Mark size={16} /> : <Icon name="cloud" size={20} />}</span>
       <div className="grow">
         <strong>{s.dir ? placeLabel(s) : t("Le dossier « Lumen » de votre sauvegarde", "The “Lumen” folder of your backup")}</strong>
         <span>
           {s.dir
-            ? t("Choisi dans l'app Fichiers. Vos autres appareils y sauvegardent aussi.", "Chosen in the Files app. Your other devices back up there too.")
-            : t(
-                "Celui où votre\u00a0Mac sauvegarde déjà (iCloud Drive, Google Drive, Dropbox…), choisi dans l'app Fichiers : vous y retrouverez sa progression, et celle de cet appareil y sera à l'abri.",
-                "The one your\u00a0Mac already backs up to (iCloud Drive, Google Drive, Dropbox…), chosen in the Files app: you'll find its progress there, and this device's progress will be safe there too.",
-              )}
+            ? t("Choisi dans l'app Fichiers", "Chosen in the Files app")
+            : t("Celui où votre\u00a0Mac sauvegarde, dans l'app Fichiers", "The one your\u00a0Mac backs up to, in the Files app")}
         </span>
       </div>
       <button className="btn sm soft" onClick={() => void choose()} disabled={busy}>
@@ -323,7 +317,7 @@ function SyncRow({ on, ready, onChange }: { on: boolean; ready: boolean; onChang
     try {
       const r = await api().backupSync();
       if (!r || (!r.report.terms && !r.report.lessons && !r.report.progress && !r.report.removed))
-        toast(t("Tout est à jour : rien de nouveau sur vos autres appareils.", "All up to date: nothing new on your other devices."));
+        toast(t("Tout est à jour", "Everything is up to date"));
     } catch (e) {
       toast(errorText(e), "error");
     } finally {
@@ -335,10 +329,7 @@ function SyncRow({ on, ready, onChange }: { on: boolean; ready: boolean; onChang
       <div className="grow">
         <strong>{t("Réunir mes appareils", "Bring my devices together")}</strong>
         <span>
-          {t(
-            "Ce que vous faites sur votre\u00a0Mac, votre iPhone ou votre iPad (mots appris, leçons, page atteinte) rejoint les autres par la sauvegarde, sans rien écraser. Chaque appareil doit sauvegarder au même endroit.",
-            "What you do on your\u00a0Mac, your iPhone or your iPad (words learned, lessons, page reached) reaches the others through the backup, without overwriting anything. Each device must back up to the same place.",
-          )}
+          {t("Mots, leçons et page atteinte se rejoignent. Chaque appareil sauvegarde au même endroit.", "Words, lessons and reading position come together. Each device backs up to the same place.")}
         </span>
       </div>
       {on && ready && (
@@ -424,11 +415,8 @@ export function BackupSection() {
             <strong>{t("Audio des leçons", "Lesson audio")}</strong>
             <span>
               {s.local_audio
-                ? t(
-                    `${formatBytes(s.local_audio)} sur ce Mac. Sans lui, une leçon audio restaurée redevient une leçon de texte.`,
-                    `${formatBytes(s.local_audio)} on this Mac. Without it, a restored audio lesson becomes a text lesson again.`,
-                  )
-                : t("Aucun audio sur ce Mac pour l'instant.", "No audio on this Mac yet.")}
+                ? t(`${formatBytes(s.local_audio)}. Sans lui, une leçon audio restaurée n'a que son texte.`, `${formatBytes(s.local_audio)}. Without it, a restored audio lesson only has its text.`)
+                : t("Aucun audio", "No audio")}
             </span>
           </div>
           <Switch on={settings.backup_audio !== "0"} onChange={(v) => void setOption("backup_audio", v)} label={t("Sauvegarder l'audio des leçons", "Back up lesson audio")} />
@@ -437,11 +425,8 @@ export function BackupSection() {
           <div className="grow">
             <strong>{t("Vidéos", "Videos")}</strong>
             <span>
-              {s.local_video ? t(`${formatBytes(s.local_video)} sur ce Mac. `, `${formatBytes(s.local_video)} on this Mac. `) : ""}
-              {t(
-                `Les vidéos en ligne se retéléchargent depuis leur leçon : inutile d'en encombrer ${s.icloud ? "iCloud" : placeName(s)}.`,
-                `Online videos can be downloaded again from their lesson: no need to fill ${s.icloud ? "iCloud" : placeName(s)} with them.`,
-              )}
+              {s.local_video ? t(`${formatBytes(s.local_video)}. `, `${formatBytes(s.local_video)}. `) : ""}
+              {t("Les vidéos en ligne se retéléchargent", "Online videos can be downloaded again")}
             </span>
           </div>
           <Switch on={settings.backup_video === "1"} onChange={(v) => void setOption("backup_video", v)} label={t("Sauvegarder les vidéos", "Back up videos")} />
@@ -472,10 +457,7 @@ export function BackupSection() {
         <SyncRow on={settings.backup_sync !== "0"} ready={!!s.dir} onChange={(v) => void setSetting("backup_sync", v ? "1" : "0")} />
         <div className="set-row backup-foot">
           <span className="backup-note">
-            {t(
-              "Toutes les 10 minutes pendant que vous lisez, et en quittant Lumen. Les versions des 14 derniers jours restent disponibles.",
-              "Every 10 minutes while you read, and when you quit Lumen. Versions from the last 14 days stay available.",
-            )}
+            {t("Toutes les 10 minutes et en quittant. 14 jours d'historique.", "Every 10 minutes and on quitting. 14 days of history.")}
           </span>
           <button className="btn sm primary" disabled={busy || !s.dir} onClick={() => void save()}>
             {busy ? t("Sauvegarde…", "Backing up…") : t("Sauvegarder maintenant", "Back up now")}
@@ -488,10 +470,7 @@ export function BackupSection() {
           <div className="grow">
             <span className="eyebrow">{t("Retrouver une progression", "Get progress back")}</span>
             <span>
-              {t(
-                "« Fusionner » ajoute la progression d'un autre appareil à celle-ci ; « Remplacer » la prend à la place (celle de ce Mac reste en copie).",
-                "“Merge” adds another device's progress to this one; “Replace” takes it instead (this Mac's progress is kept as a copy).",
-              )}
+              {t("Fusionner ajoute, Remplacer échange (une copie reste ici)", "Merge adds, Replace swaps (a copy stays here)")}
             </span>
           </div>
           {list !== null && (
@@ -516,7 +495,7 @@ export function BackupSection() {
             </motion.div>
           ) : listing && !list.length ? (
             <motion.div key="wait" className="set-row lingq-wait" {...enter}>
-              <Orb size={18} />
+              <Mark size={18} />
               <span>{t(`Recherche dans ${s.icloud ? "votre iCloud Drive" : placeName(s)}…`, `Searching ${s.icloud ? "your iCloud Drive" : placeName(s)}…`)}</span>
             </motion.div>
           ) : listError ? (
@@ -526,10 +505,10 @@ export function BackupSection() {
           ) : !list.length ? (
             <motion.div key="none" className="set-row lingq-wait" {...enter}>
               {s.icloud
-                ? t("Aucune sauvegarde dans votre iCloud Drive pour l'instant.", "No backup in your iCloud Drive yet.")
+                ? t("Aucune sauvegarde dans iCloud Drive", "No backup in iCloud Drive")
                 : s.place && s.place.kind !== "folder"
-                  ? t(`Aucune sauvegarde dans ${s.place.name} pour l'instant.`, `No backup in ${s.place.name} yet.`)
-                  : t("Aucune sauvegarde dans ce dossier pour l'instant.", "No backup in this folder yet.")}
+                  ? t(`Aucune sauvegarde dans ${s.place.name}`, `No backup in ${s.place.name}`)
+                  : t("Aucune sauvegarde dans ce dossier", "No backup in this folder")}
             </motion.div>
           ) : (
             list.map((b) => <BackupRow key={b.key} info={b} />)

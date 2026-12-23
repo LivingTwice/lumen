@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
 import { Icon } from "../components/Icon";
-import { Segmented } from "../components/ui";
+import { EASE, Segmented } from "../components/ui";
 import { count, t } from "../lib/i18n";
 import { isWindows } from "../lib/platform";
 import { mediaQuality, useStorage, type MediaQuality } from "../lib/storage";
 import { formatBytes, useApp } from "../lib/store";
 import type { MediaUsage } from "../lib/types";
 
-const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
+const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { duration: 0.24, ease: EASE } };
 
 function qualityOptions(): { value: MediaQuality; label: string }[] {
   // sous Windows, rien n'est réencodé : seule la définition des vidéos en ligne change
@@ -27,27 +27,15 @@ function qualityOptions(): { value: MediaQuality; label: string }[] {
 function qualityNote(q: MediaQuality): string {
   if (isWindows)
     return q === "compact"
-      ? t("Les vidéos en ligne arrivent en 720p : deux à trois fois moins de place. Un peu moins net en plein écran.", "Online videos arrive in 720p: two to three times less space. A little less sharp in full screen.")
-      : t(
-          "Les vidéos en ligne arrivent jusqu'en 1080p, en AV1 ou en VP9 quand c'est plus léger que le H.264 : souvent moitié moins de place, sans rien perdre.",
-          "Online videos arrive in up to 1080p, in AV1 or VP9 when that's lighter than H.264: often half the space, losing nothing.",
-        );
+      ? t("Vidéos en ligne en 720p, deux à trois fois plus légères", "Online videos in 720p, two to three times lighter")
+      : t("Vidéos en ligne en 1080p, au format le plus léger", "Online videos in 1080p, in the lightest format");
   switch (q) {
     case "original":
-      return t(
-        "Rien n'est réencodé. Les vidéos en ligne arrivent quand même dans le format le plus léger que Lumen sait lire, sans rien perdre.",
-        "Nothing is re-encoded. Online videos still arrive in the lightest format Lumen can play, losing nothing.",
-      );
+      return t("Rien n'est réencodé", "Nothing is re-encoded");
     case "compact":
-      return t(
-        "Vidéos en 720p et sons plus légers : deux à trois fois moins de place que l'original. Nettement moins net en plein écran : pour un Mac à l'étroit.",
-        "Videos in 720p and lighter sounds: two to three times less space than the original. Clearly less sharp in full screen: for a Mac short on space.",
-      );
+      return t("720p, deux à trois fois moins de place", "720p, two to three times less space");
     default:
-      return t(
-        "Recommandé. Les vidéos prennent environ 40 % de place en moins, les voix jusqu'à deux fois moins, à l'œil et à l'oreille presque identiques. La lanterne reste calée au mot près.",
-        "Recommended. Videos take about 40% less space, voices up to half as much, nearly identical to the eye and ear. The lantern stays in sync word by word.",
-      );
+      return t("40 % de place en moins, presque à l'identique", "40% less space, nearly identical");
   }
 }
 
@@ -77,7 +65,7 @@ function DiskCard({ usage }: { usage: MediaUsage | null }) {
             className={`disk-seg ${p.id}`}
             initial={false}
             animate={{ width: `${total ? (p.bytes / total) * 100 : 0}%` }}
-            transition={{ type: "spring", stiffness: 120, damping: 22 }}
+            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
           />
         ))}
       </div>
@@ -115,7 +103,7 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
               <span className="num">
                 {run && run.total
                   ? t(`${Math.min(run.done + 1, run.total)} sur ${run.total} · ${formatBytes(run.saved)} gagnés`, `${Math.min(run.done + 1, run.total)} of ${run.total} · ${formatBytes(run.saved)} saved`)
-                  : t("Lumen regarde ce qui peut s'alléger.", "Lumen is looking at what can be lightened.")}
+                  : t("Analyse…", "Analyzing…")}
               </span>
               <div className="bar live">
                 <i style={{ width: `${Math.max(3, overall)}%` }} />
@@ -129,14 +117,14 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
           <motion.div key="original" className="set-row" {...enter}>
             <div className="grow">
               <strong>{t("Les fichiers restent tels quels", "Files stay as they are")}</strong>
-              <span>{t("Choisissez « Allégée » ou « Compacte » pour alléger aussi les leçons déjà importées.", "Choose “Lighter” or “Compact” to lighten the lessons already imported too.")}</span>
+              <span>{t("Choisissez d'abord Allégée ou Compacte", "Choose Lighter or Compact first")}</span>
             </div>
           </motion.div>
         ) : !usage ? (
           <motion.div key="wait" className="set-row" {...enter}>
             <div className="grow">
               <strong>{t("Calcul…", "Measuring…")}</strong>
-              <span>{t("Lumen regarde chaque vidéo et chaque son.", "Lumen is looking at each video and sound.")}</span>
+              <span>{t("Analyse…", "Analyzing…")}</span>
             </div>
           </motion.div>
         ) : usage.candidates > 0 ? (
@@ -158,7 +146,7 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
                 )}
               </span>
             </div>
-            <button className="btn sm primary glow" onClick={() => void lighten()}>
+            <button className="btn sm primary" onClick={() => void lighten()}>
               {t("Alléger", "Lighten")}
             </button>
           </motion.div>
@@ -169,7 +157,7 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
             </span>
             <div className="grow">
               <strong>{t("Tout est déjà léger", "Everything is already light")}</strong>
-              <span>{t("Les prochaines vidéos et les prochains sons s'allègeront d'eux-mêmes à l'import.", "Upcoming videos and sounds will be lightened on their own when imported.")}</span>
+              <span>{t("Les prochains imports s'allègent d'eux-mêmes", "Your next imports get lighter on their own")}</span>
             </div>
           </motion.div>
         )}
@@ -203,14 +191,8 @@ export function StorageSection() {
         <h3>{t("Vidéos et sons importés", "Imported videos and sounds")}</h3>
         <p>
           {isWindows
-            ? t(
-                "Lumen choisit pour chaque vidéo en ligne le format le plus léger que ce PC lit. Les fichiers du PC restent tels quels.",
-                "For each online video, Lumen picks the lightest format this PC can play. Files from the PC stay as they are.",
-              )
-            : t(
-                "À l'import, l'image est réencodée en HEVC par la puce vidéo du Mac, pendant la transcription, et le son en AAC, en mono quand il n'y a qu'une voix. Les vidéos en ligne arrivent d'abord dans le format le plus léger que Lumen sait lire.",
-                "On import, the picture is re-encoded to HEVC by the Mac's video chip, during the transcription, and the sound to AAC, in mono when there's a single voice. Online videos first arrive in the lightest format Lumen can play.",
-              )}
+            ? t("Chaque vidéo en ligne arrive au format le plus léger que ce PC lit", "Each online video arrives in the lightest format this PC plays")
+            : t("Image en HEVC et son en AAC, pendant la transcription", "Picture in HEVC and sound in AAC, during transcription")}
         </p>
         <div className="set-card">
           <div className="set-row storage-quality">

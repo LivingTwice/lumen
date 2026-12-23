@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { Icon, type IconName } from "../../components/Icon";
-import { Orb, Segmented, Switch } from "../../components/ui";
+import { EASE, Segmented, Switch } from "../../components/ui";
 import { LEVELS, openSource, useLevel } from "../../lib/discover";
 import { t } from "../../lib/i18n";
 import { useImports } from "../../lib/imports";
@@ -20,9 +20,9 @@ const MINUTES = [3, 5, 10, 15];
 const NOTEBOOK_URL = "https://notebooklm.google.com/";
 
 const formats = (): { id: PodcastFormat; icon: IconName; label: string; hint: string }[] => [
-  { id: "talk", icon: "chat", label: t("Conversation", "Conversation"), hint: t("Deux animateurs, comme un aperçu audio", "Two hosts, like an Audio Overview") },
-  { id: "story", icon: "book", label: t("Histoire", "Story"), hint: t("Un conteur, une seule voix", "One storyteller, a single voice") },
-  { id: "debate", icon: "debate", label: t("Débat", "Debate"), hint: t("Deux avis qui s'opposent", "Two opposing views") },
+  { id: "talk", icon: "chat", label: t("Conversation", "Conversation"), hint: t("Deux voix", "Two voices") },
+  { id: "story", icon: "book", label: t("Histoire", "Story"), hint: t("Une voix", "One voice") },
+  { id: "debate", icon: "debate", label: t("Débat", "Debate"), hint: t("Deux avis opposés", "Two opposing views") },
 ];
 
 /** Idées de sujets, dans la langue de l'interface : Gemini écrit de toute façon dans la langue étudiée. */
@@ -126,7 +126,7 @@ export function usePodcastForm(lang: LangCode) {
 
 export type PodcastForm = ReturnType<typeof usePodcastForm>;
 
-const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
+const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.24, ease: EASE } };
 
 export function PodcastTab({ form }: { form: PodcastForm }) {
   return (
@@ -150,23 +150,14 @@ export function PodcastTab({ form }: { form: PodcastForm }) {
 function PodcastIntro({ lang }: { lang: LangCode }) {
   return (
     <div className="pod-intro">
-      <div className="pod-intro-art" aria-hidden="true">
-        <Orb size={44} />
-        <span className="pod-wave" />
-        <span className="pod-wave late" />
-      </div>
       <div className="pod-intro-text">
-        <strong>{t("Des podcasts écrits pour vous", "Podcasts written for you")}</strong>
+        <strong>{t("Un podcast sur le sujet de votre choix", "A podcast on the topic you choose")}</strong>
         <span>
-          {t(
-            `Un sujet, votre niveau, une durée : Gemini, l'IA de Google, écrit un podcast ${inLang(lang)} et le fait dire par deux voix. Il devient une leçon complète, avec sa lanterne.`,
-            `A topic, your level, a length: Gemini, Google's AI, writes a podcast ${inLang(lang)} and has two voices perform it. It becomes a full lesson, with its lantern.`,
-          )}
+          {t(`Gemini l'écrit ${inLang(lang)}, à votre niveau, et deux voix le disent`, `Gemini writes it ${inLang(lang)}, at your level, and two voices perform it`)}
         </span>
         <ol className="pod-steps">
-          <li>{t("Créez une clé gratuite sur Google AI Studio.", "Create a free key on Google AI Studio.")}</li>
-          <li>{t("Collez-la ci-dessous : Lumen la vérifie et la garde sur ce Mac.", "Paste it below: Lumen checks it and keeps it on this Mac.")}</li>
-          <li>{t("Choisissez un sujet. Le podcast vous attend dans la bibliothèque.", "Choose a topic. The podcast will wait for you in the library.")}</li>
+          <li>{t("Créez une clé gratuite sur Google AI Studio", "Create a free key on Google AI Studio")}</li>
+          <li>{t("Collez-la ci-dessous", "Paste it below")}</li>
         </ol>
       </div>
     </div>
@@ -177,7 +168,7 @@ function PodcastFields({ form }: { form: PodcastForm }) {
   return (
     <>
       <div className="field">
-        <label htmlFor="pod-topic">{t("De quoi parle le podcast ?", "What is the podcast about?")}</label>
+        <label htmlFor="pod-topic">{t("Sujet", "Topic")}</label>
         <textarea
           id="pod-topic"
           className="textarea pod-topic"
@@ -185,7 +176,7 @@ function PodcastFields({ form }: { form: PodcastForm }) {
           value={form.topic}
           maxLength={400}
           onChange={(e) => form.setTopic(e.target.value)}
-          placeholder={t("Ex. : la cuisine de Naples, une enquête dans un train de nuit, les bienfaits de la sieste…", "E.g. Naples cooking, an investigation on a night train, the benefits of a nap…")}
+          placeholder={t("La cuisine de Naples, une enquête dans un train de nuit…", "Naples cooking, an investigation on a night train…")}
           autoFocus
         />
       </div>
@@ -202,7 +193,7 @@ function PodcastFields({ form }: { form: PodcastForm }) {
           </button>
         ))}
         <button className="idea pod-more" onClick={form.moreIdeas}>
-          <Icon name="refresh" size={13} /> {t("D'autres idées", "More ideas")}
+          {t("D'autres idées", "More ideas")}
         </button>
       </div>
 
@@ -232,41 +223,29 @@ function PodcastFields({ form }: { form: PodcastForm }) {
           <Segmented id="pod-minutes" label={t("Durée", "Length")} value={String(form.minutes)} options={MINUTES.map((m) => ({ value: String(m), label: `${m} min` }))} onChange={(v) => form.setMinutes(Number(v))} />
         </div>
       </div>
-      <span className="import-hint pod-level-hint">
-        {form.ownLevel
-          ? t(`${LEVELS[form.level - 1]} : votre niveau ${inLang(form.lang)}, d'après vos mots connus.`, `${LEVELS[form.level - 1]}: your level ${inLang(form.lang)}, from the words you know.`)
-          : t(`Votre niveau est ${LEVELS[(form.learnerLevel || 2) - 1]} : ce podcast sera ${form.level > (form.learnerLevel || 2) ? "un pas plus loin" : "plus facile"}.`, `Your level is ${LEVELS[(form.learnerLevel || 2) - 1]}: this podcast will be ${form.level > (form.learnerLevel || 2) ? "a step further" : "easier"}.`)}
-      </span>
-
       <div className="pod-switch">
         <div className="grow">
-          <strong>{t("Faire revenir mes mots en apprentissage", "Bring back the words I'm learning")}</strong>
-          <span>{t("Jusqu'à 25 mots que vous étudiez, glissés naturellement dans le podcast.", "Up to 25 words you're studying, worked naturally into the podcast.")}</span>
+          <strong>{t("Y glisser mes mots à l'étude", "Work in the words I'm learning")}</strong>
+          <span>{t("Jusqu'à 25 mots", "Up to 25 words")}</span>
         </div>
-        <Switch on={form.useWords} onChange={form.setUseWords} label={t("Faire revenir mes mots en apprentissage", "Bring back the words I'm learning")} />
+        <Switch on={form.useWords} onChange={form.setUseWords} label={t("Y glisser mes mots à l'étude", "Work in the words I'm learning")} />
       </div>
 
       <div className="field">
-        <label htmlFor="pod-details">{t("Précisions (facultatif)", "Wishes (optional)")}</label>
+        <label htmlFor="pod-details">{t("Précisions", "Details")}</label>
         <input
           id="pod-details"
           className="input"
           value={form.details}
           maxLength={300}
           onChange={(e) => form.setDetails(e.target.value)}
-          placeholder={t("Ex. : avec humour, au passé, du vocabulaire de cuisine…", "E.g. with humour, in the past tense, some cooking vocabulary…")}
+          placeholder={t("Avec humour, au passé…", "With humour, in the past tense…")}
         />
       </div>
 
-      <p className="link-note">
-        <Icon name="sparkle" size={15} />
-        <span>
-          {t(
-            "Gemini écrit et dit le podcast en ligne, en quelques minutes ; Whisper cale ensuite la lanterne sur ce Mac. Seuls le sujet, vos précisions et les mots à faire revenir sont envoyés à Google.",
-            "Gemini writes and voices the podcast online, in a few minutes; Whisper then sets the lantern on this Mac. Only the topic, your wishes and the words to bring back are sent to Google.",
-          )}
-        </span>
-      </p>
+      <span className="import-hint">
+        {t("Le sujet, les précisions et les mots choisis sont envoyés à Google", "The topic, the details and the chosen words are sent to Google")}
+      </span>
 
       <NotebookRoute form={form} />
     </>
@@ -298,14 +277,14 @@ function NotebookRoute({ form }: { form: PodcastForm }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      useApp.getState().toast(t("La copie n'a pas abouti.", "Copying didn't work."), "error");
+      useApp.getState().toast(t("La copie n'a pas abouti", "Copying didn't work"), "error");
     }
   };
 
   return (
     <div className={`pod-notebook ${open ? "open" : ""}`}>
       <button className="pod-notebook-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span>{t("Vous préférez Gemini Notebook ?", "Prefer Gemini Notebook?")}</span>
+        <span>{t("Avec Gemini Notebook", "With Gemini Notebook")}</span>
         <Icon name="chevron" size={14} />
       </button>
       <AnimatePresence initial={false}>
@@ -316,24 +295,15 @@ function NotebookRoute({ form }: { form: PodcastForm }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="pod-notebook-inner">
-              <p>
-                {t(
-                  "Gemini Notebook ne s'ouvre pas aux autres applications : Lumen ne peut pas le piloter. Mais il peut préparer vos consignes.",
-                  "Gemini Notebook isn't open to other apps: Lumen can't drive it. But it can prepare your instructions.",
-                )}
-              </p>
               <ol className="pod-steps">
-                <li>{t("Copiez les consignes (sujet, niveau, forme, durée).", "Copy the instructions (topic, level, format, length).")}</li>
+                <li>{t("Copiez les consignes", "Copy the instructions")}</li>
                 <li>
-                  {t(
-                    `Dans Gemini Notebook, ajoutez une source sur le sujet, puis Aperçu audio › Personnaliser : choisissez ${theLang(form.lang)} et collez les consignes.`,
-                    `In Gemini Notebook, add a source on the topic, then Audio Overview › Customize: choose ${theLang(form.lang)} and paste the instructions.`,
-                  )}
+                  {t(`Dans Gemini Notebook, ajoutez une source, puis Aperçu audio › Personnaliser : choisissez ${theLang(form.lang)} et collez`, `In Gemini Notebook, add a source, then Audio Overview › Customize: choose ${theLang(form.lang)} and paste`)}
                 </li>
-                <li>{t("Téléchargez l'aperçu et déposez le fichier dans Lumen : Whisper, avec Qwen3-ASR ou Parakeet, le transcrit en leçon.", "Download the overview and drop the file into Lumen: Whisper, with Qwen3-ASR or Parakeet, turns it into a lesson.")}</li>
+                <li>{t("Déposez le fichier obtenu dans Lumen", "Drop the file you get into Lumen")}</li>
               </ol>
               <div className="pod-notebook-actions">
                 <button className="btn sm" onClick={() => void copy()}>

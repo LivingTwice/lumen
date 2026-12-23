@@ -2,12 +2,6 @@
    Aperçu : regarder, écouter ou lire avant d'en faire une leçon
    ========================================================================== */
 
-:root {
-  /* la scène reste une nuit chaude, en clair comme en sombre (vidéo, pochette) */
-  --pv-night: #0f0a06;
-  --pv-night-2: #1a120a;
-}
-
 .pv-scrim {
   position: fixed;
   inset: 0;
@@ -15,9 +9,7 @@
   display: grid;
   place-items: center;
   padding: 28px;
-  background: color-mix(in srgb, #140c05 58%, transparent);
-  backdrop-filter: blur(16px) saturate(1.15);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  background: rgba(12, 9, 14, 0.62);
 }
 .pv {
   position: relative;
@@ -25,10 +17,10 @@
   height: min(720px, calc(100vh - 56px));
   display: grid;
   grid-template-columns: minmax(0, 1.62fr) minmax(320px, 1fr);
-  border-radius: 26px;
   overflow: hidden;
   background: var(--bg-elev);
-  box-shadow: var(--shadow-l), 0 0 0 1px var(--border), 0 40px 120px rgba(255, 170, 80, 0.12);
+  box-shadow: var(--shadow-l), 0 0 0 1px var(--border);
+  border-radius: 24px;
 }
 .pv-close {
   position: absolute;
@@ -43,7 +35,7 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-  background: var(--pv-night);
+  background: #0b0a0c;
   overflow: hidden;
 }
 .pv-kind-text .pv-stage {
@@ -54,7 +46,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--pv-night);
+  background: #0b0a0c;
 }
 .pv-video {
   position: relative;
@@ -71,9 +63,9 @@
   width: 128%;
   height: 128%;
   object-fit: cover;
-  filter: blur(60px) brightness(0.5) saturate(1.5);
   opacity: 0.85;
   pointer-events: none;
+  filter: blur(60px) brightness(0.45);
 }
 .pv-poster {
   position: absolute;
@@ -92,7 +84,7 @@
   justify-content: center;
   gap: 14px;
   color: rgba(255, 255, 255, 0.82);
-  font-size: 13.5px;
+  font-size: 14px;
   pointer-events: none;
 }
 .pv-failed {
@@ -106,10 +98,10 @@
   max-width: 80%;
   padding: 12px 16px;
   border-radius: 14px;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.4;
   color: #fff;
-  background: rgba(194, 65, 45, 0.82);
+  background: rgba(12, 10, 14, 0.86);
 }
 .pv-failed.static {
   position: static;
@@ -122,25 +114,19 @@
   left: 50%;
   top: 50%;
   z-index: 3;
-  width: 78px;
-  height: 78px;
-  margin: -39px 0 0 -39px;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
   display: grid;
   place-items: center;
-  padding-left: 5px;
   border: 0;
-  border-radius: 50%;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 60px rgba(255, 180, 94, 0.35);
-  cursor: pointer;
-  transition: background 0.25s ease, box-shadow 0.25s ease;
+  border-radius: 22px;
+  color: var(--on-light);
+  background: var(--light);
+  transition: background-color 0.14s ease;
 }
 .pv-bigplay:hover {
-  background: color-mix(in srgb, var(--light-strong) 75%, transparent);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 80px rgba(255, 180, 94, 0.6);
+  background: var(--light-strong);
 }
 
 /* commandes : discrètes pendant la lecture, là dès qu'on survole */
@@ -156,11 +142,9 @@
   padding: 7px 10px;
   border-radius: 14px;
   color: #fff;
-  background: rgba(15, 10, 6, 0.55);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
   opacity: 0;
   transition: opacity 0.3s ease;
+  background: rgba(12, 10, 14, 0.8);
 }
 .pv-player.paused .pv-controls,
 .pv-player.sound .pv-controls,
@@ -180,7 +164,7 @@
   color: inherit;
   font: inherit;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 540;
   cursor: pointer;
 }
 .pv-ctl:hover {
@@ -193,7 +177,7 @@
 }
 .pv-time i {
   font-style: normal;
-  opacity: 0.45;
+  opacity: 0.6;
 }
 .pv-scrub {
   --p: 0%;
@@ -209,17 +193,16 @@
   margin: 0;
   -webkit-appearance: none;
   appearance: none;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--light-strong), var(--light) var(--p), rgba(255, 255, 255, 0.22) var(--p));
   cursor: pointer;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--light) var(--p), rgba(255, 255, 255, 0.24) var(--p));
 }
 .pv-scrub input::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(255, 180, 94, 0.35), 0 0 12px rgba(255, 180, 94, 0.7);
 }
 
 /* son seul : la pochette sur son reflet, et les paroles qui s'éclairent */
@@ -232,9 +215,9 @@
   gap: 40px;
   padding: 40px 44px 84px;
   overflow: hidden;
-  background: radial-gradient(120% 90% at 30% 20%, var(--pv-night-2), var(--pv-night));
   container-type: size;
   --art: min(300px, 38cqw, calc(100cqh - 124px));
+  background: #17151a;
 }
 .pv-cover-back {
   position: absolute;
@@ -242,8 +225,8 @@
   width: 124%;
   height: 124%;
   object-fit: cover;
-  filter: blur(46px) brightness(0.45) saturate(1.5);
   opacity: 0.9;
+  filter: blur(46px) brightness(0.4);
 }
 .pv-cover-art {
   position: relative;
@@ -252,9 +235,9 @@
   /* carrée, aussi grande que la scène le permet (unités de la scène) */
   width: var(--art);
   height: var(--art);
-  border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 .pv-cover-art img,
 .pv-cover-art .cover-art {
@@ -300,7 +283,6 @@
 }
 .pv-lyrics.live p.on {
   color: #fff;
-  text-shadow: 0 0 26px rgba(255, 190, 110, 0.6);
 }
 .pv-lyrics-gap {
   display: block;
@@ -327,9 +309,10 @@
 .pv-read h3 {
   margin: 0 0 18px;
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 500;
   line-height: 1.15;
+  font-size: 32px;
+  font-weight: 460;
+  letter-spacing: -0.022em;
 }
 .pv-read p {
   margin: 0 0 1em;
@@ -347,58 +330,44 @@
   position: relative;
   overflow: hidden;
 }
-.pv-read-ghost i::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 30%, var(--light-veil) 50%, transparent 70%);
-  animation: shimmer 1.6s ease-in-out infinite;
-}
-
 /* ---------- la colonne d'information ---------- */
 
 .pv-side {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   min-height: 0;
-  padding: 30px 26px 22px;
   overflow-y: auto;
-  border-left: 1px solid var(--border);
+  gap: 16px;
+  padding: 28px 28px 24px;
+  border-left: 0;
 }
 /* rien ne s'écrase dans la colonne : elle défile */
 .pv-side > * {
   flex-shrink: 0;
 }
 .pv-platform {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  min-height: 32px;
   padding-right: 40px;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--disc-ink);
-}
-.pv-platform .lv-chip {
-  margin-left: 4px;
+  font-size: 14px;
+  color: var(--muted);
 }
 .pv-title {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-size: 26px;
+  font-weight: 460;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
   display: -webkit-box;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 .pv-facts {
   margin-top: -6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 .pv-note {
@@ -414,7 +383,7 @@
 .pv-note > .icon {
   flex-shrink: 0;
   margin-top: 1px;
-  color: var(--disc-ink);
+  color: var(--muted);
 }
 .pv-note > div {
   display: flex;
@@ -423,7 +392,7 @@
   min-width: 0;
 }
 .pv-note strong {
-  font-weight: 620;
+  font-weight: 520;
 }
 .pv-note span {
   color: var(--muted);
@@ -431,10 +400,6 @@
 .pv-note .btn {
   align-self: flex-start;
   margin-top: 6px;
-}
-.pv-note.glow {
-  background: var(--light-veil);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--light-strong) 28%, transparent);
 }
 .pv-note.error {
   background: color-mix(in srgb, var(--danger) 11%, transparent);
@@ -446,43 +411,11 @@
 
 /* part de mots connus */
 .pv-known {
-  padding: 14px 14px 12px;
-  border-radius: 14px;
-  background: var(--chip);
-}
-.pv-known-head {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--muted);
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
 }
-.pv-known-head strong {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 500;
-  color: var(--text);
-}
-.pv-known-bar {
-  height: 6px;
-  margin: 8px 0 7px;
-  border-radius: 999px;
-  background: var(--chip-hover);
-  overflow: hidden;
-}
-.pv-known-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--light-strong), var(--light));
-  box-shadow: 0 0 12px var(--light-soft);
-  transition: width 0.6s var(--ease-out);
-}
-.pv-known-foot {
-  font-size: 12px;
-  color: var(--faint);
-}
-
 /* le début ou tout l'article */
 .pv-choice {
   display: grid;
@@ -493,33 +426,31 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
+  padding: 12px 14px;
+  border: 0;
   border-radius: 12px;
-  background: transparent;
+  background: var(--chip);
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: box-shadow 0.14s ease;
 }
 .pv-choice button strong {
   font-size: 13px;
-  font-weight: 620;
+  font-weight: 520;
 }
 .pv-choice button span {
   font-size: 12px;
   color: var(--muted);
 }
 .pv-choice button.on {
-  border-color: color-mix(in srgb, var(--light-strong) 55%, transparent);
-  background: var(--light-veil);
+  box-shadow: inset 0 0 0 2px var(--text);
 }
 
 .pv-desc {
-  font-size: 13px;
   line-height: 1.55;
   color: var(--muted);
+  font-size: 14px;
 }
 .pv-desc p {
   white-space: pre-line;
@@ -547,37 +478,27 @@
 .pv-making {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--light-veil);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--light-strong) 30%, transparent);
+  gap: 10px;
 }
 .pv-making-head {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .pv-making-head strong {
   flex: 1;
-  font-weight: 620;
+  font-weight: 520;
 }
 .pv-making-head span {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
-}
-.pv-making-hint,
-.pv-hint {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--faint);
 }
 .pv-links {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  margin-left: -8px;
+  margin: 0 -10px;
 }
 
 @media (max-width: 980px) {
@@ -616,8 +537,8 @@
 
 /* la croix reste visible sur la scène sombre comme sur la colonne claire */
 .pv .pv-close {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-s), 0 0 0 1px var(--border);
+  background: var(--chip);
+  box-shadow: none;
 }
 
 /* paroles d'un clip : dans la colonne, à faire défiler */
@@ -642,4 +563,13 @@
 .pv-side-lyrics .pv-lyrics::before,
 .pv-side-lyrics .pv-lyrics::after {
   height: 4px;
+}
+
+.pv-hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+.pv-known .pane-meter i {
+  width: 9px;
+  height: 13px;
 }
